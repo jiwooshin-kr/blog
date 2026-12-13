@@ -315,7 +315,7 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../styles.css?v=5a8b3f1a1e">
+<link rel="stylesheet" href="../../styles.css?v=2bf8b9216a">
 <meta property="og:title" content="Discrete Flow Matching Part 2: Denoiser, Training, and Sampling – Jiwoo Shin">
 <meta property="og:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png">
@@ -426,7 +426,7 @@ window.Quarto = {
   <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
-</nav>
+<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="index.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content quarto-banner-title-block" id="quarto-document-content">
@@ -837,6 +837,24 @@ window.Quarto = {
 
   const main = document.getElementById("quarto-document-content");
   if (main) main.appendChild(wrap);
+})();
+</script>
+<script>
+/* A post that also renders to PDF gets Quarto's "Other Formats" link under
+   the table of contents. Repeat it next to the date, where it is also
+   visible on a phone. */
+(() => {
+  const pdf = document.querySelector('.quarto-alternate-formats a[href$=".pdf"]');
+  const meta = document.querySelector(".quarto-title-meta");
+  if (!pdf || !meta) return;
+  const slot = document.createElement("div");
+  slot.className = "title-pdf";
+  const a = document.createElement("a");
+  a.href = pdf.getAttribute("href");
+  a.textContent = "PDF";
+  a.setAttribute("aria-label", "Download this post as a PDF");
+  slot.appendChild(a);
+  meta.appendChild(slot);
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">

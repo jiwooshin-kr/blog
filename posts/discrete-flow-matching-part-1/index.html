@@ -280,7 +280,7 @@ window.Quarto = {
 };
 </script>
 
-<link rel="stylesheet" href="../../styles.css?v=5a8b3f1a1e">
+<link rel="stylesheet" href="../../styles.css?v=2bf8b9216a">
 <meta property="og:title" content="Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin">
 <meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
@@ -390,7 +390,7 @@ window.Quarto = {
   <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
-</nav>
+<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="index.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
     </div>
 <!-- main -->
 <main class="content quarto-banner-title-block" id="quarto-document-content">
@@ -773,6 +773,24 @@ p_{t+h}(x)&amp;=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
 
   const main = document.getElementById("quarto-document-content");
   if (main) main.appendChild(wrap);
+})();
+</script>
+<script>
+/* A post that also renders to PDF gets Quarto's "Other Formats" link under
+   the table of contents. Repeat it next to the date, where it is also
+   visible on a phone. */
+(() => {
+  const pdf = document.querySelector('.quarto-alternate-formats a[href$=".pdf"]');
+  const meta = document.querySelector(".quarto-title-meta");
+  if (!pdf || !meta) return;
+  const slot = document.createElement("div");
+  slot.className = "title-pdf";
+  const a = document.createElement("a");
+  a.href = pdf.getAttribute("href");
+  a.textContent = "PDF";
+  a.setAttribute("aria-label", "Download this post as a PDF");
+  slot.appendChild(a);
+  meta.appendChild(slot);
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
