@@ -16,13 +16,9 @@ format:
     fontsize: 11pt
     colorlinks: true
     toc: false
-    callout-appearance: simple
-    callout-icon: false
     include-in-header:
       text: |
-        \AtBeginDocument{%
-          \definecolor{quarto-callout-note-color}{HTML}{B8BEC6}%
-          \definecolor{quarto-callout-note-color-frame}{HTML}{B8BEC6}}
+        \usepackage{amsthm}
 ---
 
 Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?

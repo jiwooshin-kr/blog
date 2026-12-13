@@ -16,13 +16,9 @@ format:
     fontsize: 11pt
     colorlinks: true
     toc: false
-    callout-appearance: simple
-    callout-icon: false
     include-in-header:
       text: |
-        \AtBeginDocument{%
-          \definecolor{quarto-callout-note-color}{HTML}{B8BEC6}%
-          \definecolor{quarto-callout-note-color-frame}{HTML}{B8BEC6}}
+        \usepackage{amsthm}
 ---
 
 In [Part 1](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/) discrete flow matching got its two ingredients: the mixture path, and the probability velocity with its continuity equation. Two questions were left:

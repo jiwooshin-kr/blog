@@ -22,6 +22,10 @@ website:
   page-footer:
     left: "© 2026 Jiwoo Shin"
 
+# PDF only: callouts become textbook-style proofs (see the filter)
+filters:
+  - _filters/textbook-proofs.lua
+
 format:
   html:
     theme: cosmo
