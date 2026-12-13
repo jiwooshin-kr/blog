@@ -1,5 +1,6 @@
 project:
   type: website
+  post-render: python _cachebust.py   # styles.css?v=<hash>, so no stale stylesheet
 
 website:
   title: "Jiwoo Shin"
