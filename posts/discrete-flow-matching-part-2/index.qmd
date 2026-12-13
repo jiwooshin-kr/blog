@@ -1,7 +1,7 @@
 ---
-title: "Discrete Flow Matching (Part 2)"
-subtitle: "The network only learns a denoiser"
-description: "The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler's error is exactly 1/(2n) with n steps, and a corrector can repair it."
+title: "Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error"
+subtitle: "The network only learns a denoiser, and even an exact one makes a 1/(2n) error."
+description: "The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it."
 author: "Jiwoo Shin"
 date: "2026-12-08T09:01:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]

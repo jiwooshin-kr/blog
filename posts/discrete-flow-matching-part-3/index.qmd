@@ -1,7 +1,7 @@
 ---
-title: "Discrete Flow Matching (Part 3)"
-subtitle: "Many velocities, one path: pick the one that moves the least"
-description: "A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values."
+title: "Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths"
+subtitle: "Many velocities generate the same path. Pick the one that moves the least."
+description: "A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values."
 author: "Jiwoo Shin"
 date: "2026-12-08T09:02:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]

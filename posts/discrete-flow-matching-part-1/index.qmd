@@ -1,7 +1,7 @@
 ---
-title: "Discrete Flow Matching (Part 1)"
-subtitle: "Move probability, not points"
-description: "Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation."
+title: "Discrete Flow Matching Part 1: Mixture Path and Probability Velocity"
+subtitle: "How do you flow when a token can only jump? Move probability, not points."
+description: "Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs."
 author: "Jiwoo Shin"
 date: "2026-12-08T09:00:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]
