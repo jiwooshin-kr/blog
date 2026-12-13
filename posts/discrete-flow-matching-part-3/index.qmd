@@ -186,7 +186,7 @@ On CIFAR-10, with each pixel value as a token and $d(x,y)=\lvert x-y\rvert$, Sha
 
 3. **The network only learns a denoiser.** Averaging the conditional velocity over the unknown data replaces $\delta_{x_1}$ by the denoiser $p_{1\mid t}$. Training is a plain cross-entropy loss.
 
-4. **A finite step has a cost.** Positions updated in the same step are independent. In the two-token example this gives a wrong pair with probability exactly $1/(2n)$. A corrector keeps the distribution and can revise a wrong token.
+4. **An exact denoiser is not enough.** Tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data. A corrector keeps the distribution and can revise a wrong token.
 
 5. **A path does not fix its velocity.** Minimizing the kinetic energy with weights $1/p_t(x)$ gives a closed-form velocity for any path with $p_t>0$. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.
 

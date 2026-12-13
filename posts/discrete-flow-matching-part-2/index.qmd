@@ -1,7 +1,7 @@
 ---
-title: "Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error"
-subtitle: "The network only learns a denoiser, and even an exact one makes a 1/(2n) error."
-description: "The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it."
+title: "Discrete Flow Matching Part 2: Denoiser, Training, and Sampling"
+subtitle: "The network only learns a denoiser. But even an exact denoiser is not enough."
+description: "The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it."
 author: "Jiwoo Shin"
 date: "2026-12-08T09:01:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]
@@ -127,21 +127,26 @@ for k in range(n):
 
 **The source decides which tokens can still change.** With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.
 
-## How much does a finite step cost?
+## An exact denoiser is not enough
 
-The Euler step updates all positions in parallel, from the same $X_t$. Within one step the positions are treated as independent. A small example shows what this costs.
+The denoiser gives one distribution per position, $p_{1\mid t}(x^i\mid X_t)$. The Euler step updates all positions in parallel from the same $X_t$, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.
 
-Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and $\kappa_t=t$, and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each. Any error therefore comes from the sampler.
+A small example shows it. Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each.
 
 ![Two sampling runs with $n=3$ steps. Time runs downward, and blue marks a token revealed in that step.](two-runs.png){fig-alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data." width=70%}
 
-If the positions are revealed in different steps, the later one copies the earlier one. If they are revealed in the same step, both guess independently and disagree with probability $1/2$.
+If the positions are revealed in different steps, the later one sees the earlier one and copies it. If they are revealed in the same step, both guess from the same $X_t$, independently, and disagree half of the time.
 
-How often does the second case happen? At step $k$ (time $t=k/n$) a masked position is revealed with probability
+> **Even with an exact denoiser, tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data.**
+
+Smaller steps make this rarer, because fewer positions are revealed in the same step. But more steps cost more network calls.
+
+::: {.callout-note collapse="true" title="How often does it happen in this example?"}
+Take $\kappa_t=t$ and $n$ steps. At step $k$ (time $t=k/n$) a masked position is revealed with probability
 
 $$\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}$$
 
-A position is still masked at step $k$ with probability
+and it is still masked at step $k$ with probability
 
 $$\prod_{l=0}^{k-1}(1-\gamma_l)=\prod_{l=0}^{k-1}\frac{n-l-1}{n-l}=\frac{n-k}{n}$$
 
@@ -149,54 +154,8 @@ The two positions move independently, so
 
 $$P(\text{both revealed in the same step})=\sum_{k=0}^{n-1}\Big(\frac{n-k}{n}\cdot\frac{1}{n-k}\Big)^2=\sum_{k=0}^{n-1}\frac{1}{n^2}=\frac1n$$
 
-Half of these runs disagree:
-
-$$P(\text{AB or BA})=\frac12\cdot\frac1n=\frac{1}{2n}$$
-
-> **With an exact denoiser, the sampler still produces a pair that is never in the data with probability $1/(2n)$. The error shrinks in proportion to the step size.**
-
-The code checks this by simulation.
-
-```python
-import numpy as np
-
-M, A, B = 0, 1, 2                  # mask, and the two real tokens
-rng = np.random.default_rng(0)
-
-def mismatch(n_steps, n_samples=200_000):
-    x = np.full((n_samples, 2), M)   # every sample starts as "MM" (t = 0)
-    for k in range(n_steps):         # step k goes from t = k/n to t = (k+1)/n
-        gamma = 1.0 / (n_steps - k)  # gamma = h * kappa_dot / (1 - kappa)
-        new = x.copy()
-        for i in range(2):
-            other = x[:, 1 - i]      # the other position, read from x_t
-
-            # exact denoiser: copy the other token if it is revealed,
-            # otherwise A or B with probability 1/2 each
-            guess = np.where(other != M, other, rng.choice([A, B], n_samples))
-
-            # w.p. gamma a masked position is redrawn from the denoiser
-            jump = (x[:, i] == M) & (rng.random(n_samples) < gamma)
-            new[jump, i] = guess[jump]
-
-        x = new                      # both positions used the same x_t
-    return np.mean(x[:, 0] != x[:, 1])   # fraction of "AB" or "BA"
-
-for n in [1, 2, 4, 8, 16, 32]:
-    print(f"n = {n:2d} | mismatch (simulated) : {mismatch(n):.4f}"
-          f" | 1/(2n) : {1 / (2 * n):.4f}")
-```
-
-```text
-n =  1 | mismatch (simulated) : 0.5017 | 1/(2n) : 0.5000
-n =  2 | mismatch (simulated) : 0.2513 | 1/(2n) : 0.2500
-n =  4 | mismatch (simulated) : 0.1248 | 1/(2n) : 0.1250
-n =  8 | mismatch (simulated) : 0.0624 | 1/(2n) : 0.0625
-n = 16 | mismatch (simulated) : 0.0309 | 1/(2n) : 0.0312
-n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156
-```
-
-![The probability that the two tokens disagree, against the number of Euler steps.](mismatch.png){fig-alt="Log-log plot: simulated points for n from 1 to 32 lie on the line 1/(2n)" width=60%}
+Half of these runs disagree, so the sampler produces "AB" or "BA" with probability $\frac{1}{2n}$.
+:::
 
 ## Repairing errors with a corrector
 
