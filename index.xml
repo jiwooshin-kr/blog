@@ -800,6 +800,27 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 </div>
 </div>
 <p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time <img src="https://latex.codecogs.com/png.latex?t"> unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.</p>
+<p><strong>The flow view.</strong> The same idea appears in discrete flow models (<a href="https://arxiv.org/abs/2402.04997">Campbell et al., 2024</a>). Take a rate <img src="https://latex.codecogs.com/png.latex?R_t%5E*"> that generates <img src="https://latex.codecogs.com/png.latex?p_t">, and add a rate <img src="https://latex.codecogs.com/png.latex?R_t%5E%7B%5Cmathrm%7BDB%7D%7D"> that is in <em>detailed balance</em> with <img src="https://latex.codecogs.com/png.latex?p_t">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?R_t%5E%5Ceta=R_t%5E*+%5Ceta%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D%5Cquad(%5Ceta%5Cge0),%5Cqquad%20p_t(i)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(i,j)=p_t(j)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(j,i)"></p>
+<p>Here <img src="https://latex.codecogs.com/png.latex?i"> and <img src="https://latex.codecogs.com/png.latex?j"> are states. The rate <img src="https://latex.codecogs.com/png.latex?R_t%5E%5Ceta"> still generates <img src="https://latex.codecogs.com/png.latex?p_t"> for every <img src="https://latex.codecogs.com/png.latex?%5Ceta">, and <img src="https://latex.codecogs.com/png.latex?%5Ceta"> sets how much extra randomness the sampler has for revising tokens.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><img src="https://latex.codecogs.com/png.latex?R_t%5E%7B%5Cmathrm%7BDB%7D%7D"> moves mass but leaves <img src="https://latex.codecogs.com/png.latex?p_t"> unchanged:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Csum_ip_t(i)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(i,j)=p_t(j)%5Csum_iR_t%5E%7B%5Cmathrm%7BDB%7D%7D(j,i)=0"></p>
+<p>The first step is detailed balance, and the second holds because each row of a rate matrix sums to 0. So adding <img src="https://latex.codecogs.com/png.latex?%5Ceta%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D"> adds nothing to the continuity equation of <img src="https://latex.codecogs.com/png.latex?R_t%5E*">.</p>
+</div>
+</div>
+</div>
 </section>
 <section id="what-comes-next" class="level2">
 <h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
@@ -811,6 +832,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 <li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
 <li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
 <li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+<li>A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, <em>Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design</em>, ICML 2024.</li>
 </ul>
 
 

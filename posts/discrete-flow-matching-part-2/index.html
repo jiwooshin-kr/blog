@@ -642,6 +642,27 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 </div>
 </div>
 <p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time <span class="math inline">\(t\)</span> unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.</p>
+<p><strong>The flow view.</strong> The same idea appears in discrete flow models (<a href="https://arxiv.org/abs/2402.04997">Campbell et al., 2024</a>). Take a rate <span class="math inline">\(R_t^*\)</span> that generates <span class="math inline">\(p_t\)</span>, and add a rate <span class="math inline">\(R_t^{\mathrm{DB}}\)</span> that is in <em>detailed balance</em> with <span class="math inline">\(p_t\)</span>:</p>
+<p><span class="math display">\[R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)\]</span></p>
+<p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><span class="math inline">\(R_t^{\mathrm{DB}}\)</span> moves mass but leaves <span class="math inline">\(p_t\)</span> unchanged:</p>
+<p><span class="math display">\[\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0\]</span></p>
+<p>The first step is detailed balance, and the second holds because each row of a rate matrix sums to 0. So adding <span class="math inline">\(\eta\,R_t^{\mathrm{DB}}\)</span> adds nothing to the continuity equation of <span class="math inline">\(R_t^*\)</span>.</p>
+</div>
+</div>
+</div>
 </section>
 <section id="what-comes-next" class="level2">
 <h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
@@ -653,6 +674,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 <li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
 <li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
 <li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+<li>A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, <em>Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design</em>, ICML 2024.</li>
 </ul>
 
 
