@@ -903,9 +903,9 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <p>대학원 입학 전에 블로그를 시작하려 했으나, 이제서야 첫 글을 쓰게 되었네요.</p>
 <p>AI가 글을 잘 작성해 주는 시대에 직접 글을 쓰는 것이, 어쩌면 시대를 따라가지 못하거나 역행하는 일처럼 느껴지기도 했습니다. 그러나 개인적으로 AI를 사용하면서 느낀 아쉬움은, 배운 내용이 빠르게 휘발되고 그 사이사이에 이해의 공백이 쉽게 생긴다는 점이었습니다. 그렇기에 아직 배움의 과정에 있는 학생으로서, 개념을 스스로 명확히 설명해 보는 과정이 필요하다고 느꼈습니다.</p>
 <blockquote class="blockquote">
-<p>If you can’t explain it simply, you don’t understand it well enough. - Albert Einstein</p>
+<p>If you can’t explain it simply, you don’t understand it well enough.</p>
 </blockquote>
-<p>정리하자면 이 블로그를 작성하는 가장 큰 이유는 스스로 개념을 명확히 이해하는 것에 있고, 동시에 개인적인 경험과 그 순간의 감정은 본인의 언어로 기록할 때 비로소 온전히 남는다는 생각도 한몫했던 것 같습니다. 블로그에는 주로 일상과 연구, 공부에 관한 기록을 남기려고 하고, 완성도 보다는 꾸준히 기록해 나가는 것을 목표로 하고자 합니다.</p>
+<p>정리하자면 이 블로그를 작성하는 가장 큰 이유는 스스로 개념을 명확히 이해하는 것에 있고, 동시에 개인적인 경험과 그 순간의 감정은 본인의 언어로 기록할 때 비로소 온전히 남는다는 생각도 한몫했던 것 같습니다. 블로그에는 주로 일상과 연구, 공부에 관한 기록을 남기려고 하고, 완성도보다는 꾸준히 기록해 나가는 것을 목표로 하고자 합니다.</p>
 <p>이번 글에서는 현재 연구 관심사와 이번 학기의 목표 정도만 기록해 보려고 합니다.</p>
 <section id="연구-관심사" class="level2">
 <h2 class="anchored" data-anchor-id="연구-관심사">연구 관심사</h2>
@@ -925,15 +925,10 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <p><a class="link-card" href="https://arxiv.org/abs/2510.24012" target="_blank" rel="noopener"> <span class="link-card-body"> <span class="link-card-site">NeurIPS 2025</span> <span class="link-card-title">Training-Free Safe Text Embedding Guidance for Text-to-Image Diffusion Models</span> </span> </a></p>
 <p><a class="link-card" href="https://arxiv.org/abs/2511.04834" target="_blank" rel="noopener"> <span class="link-card-body"> <span class="link-card-site">NeurIPS 2025 Workshop on Generative and Protective AI for Content Creation</span> <span class="link-card-title">Prompt-Based Safety Guidance Is Ineffective for Unlearned Text-to-Image Diffusion Models</span> </span> </a></p>
 <p>Safe generation 분야의 논문을 찾아보던 중, University of British Columbia (UBC)의 한 교수님도 비슷한 연구 관심사를 가지고 계신 것을 알게 되었습니다. 마침 한국에서 열린 ICML 2026에 교수님께서 참여하신다는 것을 알게 되어 메일을 드렸고, 흔쾌히 만나 주셔서 20~30분 정도 연구에 대한 이야기를 나눌 수 있었습니다. 그 과정에서 교수님께서 연구 협업을 제안해 주셨고, 지난 여름방학 동안 단기 협업을 진행해 그 결과를 ICLR 2027에 제출하였습니다. 아직 보완할 부분이 많이 보이는 만큼, 리부탈을 잘 준비하면서 더 많이 배우고 성장하고 싶습니다.</p>
-<div class="quarto-layout-panel" data-layout="[42,58]">
-<div class="quarto-layout-row">
-<div class="quarto-layout-cell" style="flex-basis: 42.0%;justify-content: center;">
-<p><a href="images/prof-mijungpark.jpg" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="https://jiwooshin-kr.github.io/blog/posts/2026-09-30-first-note/images/prof-mijungpark.jpg" class="img-fluid" alt="커피챗 약속을 잡은 이메일"></a></p>
-</div>
-<div class="quarto-layout-cell" style="flex-basis: 58.0%;justify-content: center;">
-<p><a href="images/ubc-coworking.jpg" class="lightbox" data-gallery="quarto-lightbox-gallery-4"><img src="https://jiwooshin-kr.github.io/blog/posts/2026-09-30-first-note/images/ubc-coworking.jpg" class="img-fluid" alt="화상 회의로 진행한 코워킹 화면"></a></p>
-</div>
-</div>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><a href="images/ubc-coworking.jpg" class="lightbox" data-gallery="quarto-lightbox-gallery-3"><img src="https://jiwooshin-kr.github.io/blog/posts/2026-09-30-first-note/images/ubc-coworking.jpg" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%" alt="화상 회의로 진행한 코워킹 화면"></a></p>
+</figure>
 </div>
 </section>
 <section id="이번-학기-목표" class="level2">

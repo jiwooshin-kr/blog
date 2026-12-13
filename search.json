@@ -133,18 +133,11 @@
     "text": "Total posts \n\n\n\nJiwoo Shin\nM.S. student at KAIST Graduate School of AI.\nNotes on AI research, papers, and everyday things I want to remember.\nMore about me →\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nDiscrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths\n\n\n\nResearch\n\nDiffusion\n\nFlow-Matching\n\n\n\nA probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.\n\n\n\n\n\nDec 8, 2026\n\n\nJiwoo Shin\n\n12 min\n\n\n\n\n\n\n\n\n\n\n\nDiscrete Flow Matching Part 2: Denoiser, Training, and Sampling\n\n\n\nResearch\n\nDiffusion\n\nFlow-Matching\n\n\n\nThe velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.\n\n\n\n\n\nDec 8, 2026\n\n\nJiwoo Shin\n\n11 min\n\n\n\n\n\n\n\n\n\n\n\nDiscrete Flow Matching Part 1: Mixture Path and Probability Velocity\n\n\n\nResearch\n\nDiffusion\n\nFlow-Matching\n\n\n\nFlow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.\n\n\n\n\n\nDec 8, 2026\n\n\nJiwoo Shin\n\n9 min\n\n\n\n\n\n\n\n\n\n\n\n대학원을 시작하며,\n\n\n\nDaily\n\n\n\nFirst note\n\n\n\n\n\nSep 30, 2026\n\n\nJiwoo Shin\n\n3 min\n\n\n\n\nNo matching items"
   },
   {
-    "objectID": "about.html",
-    "href": "about.html",
-    "title": "About",
-    "section": "",
-    "text": "About this blog"
-  },
-  {
     "objectID": "posts/2026-09-30-first-note/index.html",
     "href": "posts/2026-09-30-first-note/index.html",
     "title": "대학원을 시작하며,",
     "section": "",
-    "text": "대학원 입학 전에 블로그를 시작하려 했으나, 이제서야 첫 글을 쓰게 되었네요.\nAI가 글을 잘 작성해 주는 시대에 직접 글을 쓰는 것이, 어쩌면 시대를 따라가지 못하거나 역행하는 일처럼 느껴지기도 했습니다. 그러나 개인적으로 AI를 사용하면서 느낀 아쉬움은, 배운 내용이 빠르게 휘발되고 그 사이사이에 이해의 공백이 쉽게 생긴다는 점이었습니다. 그렇기에 아직 배움의 과정에 있는 학생으로서, 개념을 스스로 명확히 설명해 보는 과정이 필요하다고 느꼈습니다.\n정리하자면 이 블로그를 작성하는 가장 큰 이유는 스스로 개념을 명확히 이해하는 것에 있고, 동시에 개인적인 경험과 그 순간의 감정은 본인의 언어로 기록할 때 비로소 온전히 남는다는 생각도 한몫했던 것 같습니다. 블로그에는 주로 일상과 연구, 공부에 관한 기록을 남기려고 하고, 완성도 보다는 꾸준히 기록해 나가는 것을 목표로 하고자 합니다.\n이번 글에서는 현재 연구 관심사와 이번 학기의 목표 정도만 기록해 보려고 합니다."
+    "text": "대학원 입학 전에 블로그를 시작하려 했으나, 이제서야 첫 글을 쓰게 되었네요.\nAI가 글을 잘 작성해 주는 시대에 직접 글을 쓰는 것이, 어쩌면 시대를 따라가지 못하거나 역행하는 일처럼 느껴지기도 했습니다. 그러나 개인적으로 AI를 사용하면서 느낀 아쉬움은, 배운 내용이 빠르게 휘발되고 그 사이사이에 이해의 공백이 쉽게 생긴다는 점이었습니다. 그렇기에 아직 배움의 과정에 있는 학생으로서, 개념을 스스로 명확히 설명해 보는 과정이 필요하다고 느꼈습니다.\n정리하자면 이 블로그를 작성하는 가장 큰 이유는 스스로 개념을 명확히 이해하는 것에 있고, 동시에 개인적인 경험과 그 순간의 감정은 본인의 언어로 기록할 때 비로소 온전히 남는다는 생각도 한몫했던 것 같습니다. 블로그에는 주로 일상과 연구, 공부에 관한 기록을 남기려고 하고, 완성도보다는 꾸준히 기록해 나가는 것을 목표로 하고자 합니다.\n이번 글에서는 현재 연구 관심사와 이번 학기의 목표 정도만 기록해 보려고 합니다."
   },
   {
     "objectID": "posts/2026-09-30-first-note/index.html#연구-관심사",
