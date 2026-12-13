@@ -17,7 +17,7 @@
 <generator>quarto-1.9.38</generator>
 <lastBuildDate>Tue, 08 Dec 2026 00:02:00 GMT</lastBuildDate>
 <item>
-  <title>Discrete Flow Matching (Part 3)</title>
+  <title>Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths</title>
   <dc:creator>Jiwoo Shin</dc:creator>
   <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/</link>
   <description><![CDATA[ 
@@ -376,7 +376,7 @@ c = 0.2
   <media:content url="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png" medium="image" type="image/png" height="105" width="144"/>
 </item>
 <item>
-  <title>Discrete Flow Matching (Part 2)</title>
+  <title>Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error</title>
   <dc:creator>Jiwoo Shin</dc:creator>
   <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/</link>
   <description><![CDATA[ 
@@ -847,7 +847,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
   <media:content url="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png" medium="image" type="image/png" height="104" width="144"/>
 </item>
 <item>
-  <title>Discrete Flow Matching (Part 1)</title>
+  <title>Discrete Flow Matching Part 1: Mixture Path and Probability Velocity</title>
   <dc:creator>Jiwoo Shin</dc:creator>
   <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/</link>
   <description><![CDATA[ 

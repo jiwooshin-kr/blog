@@ -8,9 +8,9 @@
 
 <meta name="author" content="Jiwoo Shin">
 <meta name="dcterms.date" content="2026-12-08">
-<meta name="description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values.">
+<meta name="description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
 
-<title>Discrete Flow Matching (Part 3) – Jiwoo Shin</title>
+<title>Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -145,15 +145,15 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="Discrete Flow Matching (Part 3) – Jiwoo Shin">
-<meta property="og:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values.">
+<meta property="og:title" content="Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin">
+<meta property="og:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png">
 <meta property="og:site_name" content="Jiwoo Shin">
 <meta property="og:image:height" content="706">
 <meta property="og:image:width" content="972">
 <meta property="og:image:alt" content="Three states with probability flowing between them, and an extra loop of flow that changes no probability">
-<meta name="twitter:title" content="Discrete Flow Matching (Part 3) – Jiwoo Shin">
-<meta name="twitter:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values.">
+<meta name="twitter:title" content="Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin">
+<meta name="twitter:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
 <meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png">
 <meta name="twitter:image-height" content="706">
 <meta name="twitter:image-width" content="972">
@@ -373,11 +373,11 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default page-columns page-full">
   <div class="quarto-title-banner page-columns page-full">
     <div class="quarto-title column-body">
-      <h1 class="title">Discrete Flow Matching (Part 3)</h1>
-            <p class="subtitle lead">Many velocities, one path: pick the one that moves the least</p>
+      <h1 class="title">Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths</h1>
+            <p class="subtitle lead">Many velocities generate the same path. Pick the one that moves the least.</p>
                   <div>
         <div class="description">
-          A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values.
+          A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.
         </div>
       </div>
                           <div class="quarto-categories">

@@ -8,9 +8,9 @@
 
 <meta name="author" content="Jiwoo Shin">
 <meta name="dcterms.date" content="2026-12-08">
-<meta name="description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+<meta name="description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 
-<title>Discrete Flow Matching (Part 1) – Jiwoo Shin</title>
+<title>Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -110,15 +110,15 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="Discrete Flow Matching (Part 1) – Jiwoo Shin">
-<meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+<meta property="og:title" content="Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin">
+<meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
 <meta property="og:site_name" content="Jiwoo Shin">
 <meta property="og:image:height" content="571">
 <meta property="og:image:width" content="1311">
 <meta property="og:image:alt" content="A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens">
-<meta name="twitter:title" content="Discrete Flow Matching (Part 1) – Jiwoo Shin">
-<meta name="twitter:description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+<meta name="twitter:title" content="Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin">
+<meta name="twitter:description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 <meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
 <meta name="twitter:image-height" content="571">
 <meta name="twitter:image-width" content="1311">
@@ -338,11 +338,11 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default page-columns page-full">
   <div class="quarto-title-banner page-columns page-full">
     <div class="quarto-title column-body">
-      <h1 class="title">Discrete Flow Matching (Part 1)</h1>
-            <p class="subtitle lead">Move probability, not points</p>
+      <h1 class="title">Discrete Flow Matching Part 1: Mixture Path and Probability Velocity</h1>
+            <p class="subtitle lead">How do you flow when a token can only jump? Move probability, not points.</p>
                   <div>
         <div class="description">
-          Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.
+          Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.
         </div>
       </div>
                           <div class="quarto-categories">
