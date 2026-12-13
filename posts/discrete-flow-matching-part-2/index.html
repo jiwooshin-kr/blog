@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Jiwoo Shin">
+<meta name="dcterms.date" content="2026-12-08">
+<meta name="description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler’s error is exactly 1/(2n) with n steps, and a corrector can repair it.">
+
+<title>Discrete Flow Matching (Part 2) – Jiwoo Shin</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../favicon.png" rel="icon" type="image/png">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-0a6b7249c26820e032cb0bd839ff02b1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d9b4afeaa93ab2447d0c22245fa662a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Discrete Flow Matching (Part 2) – Jiwoo Shin">
+<meta property="og:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler’s error is exactly 1/(2n) with n steps, and a corrector can repair it.">
+<meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png">
+<meta property="og:site_name" content="Jiwoo Shin">
+<meta property="og:image:height" content="453">
+<meta property="og:image:width" content="627">
+<meta property="og:image:alt" content="Two sampling runs on two tokens: revealed at different steps they agree, revealed at the same step they can disagree">
+<meta name="twitter:title" content="Discrete Flow Matching (Part 2) – Jiwoo Shin">
+<meta name="twitter:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler’s error is exactly 1/(2n) with n steps, and a corrector can repair it.">
+<meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png">
+<meta name="twitter:image-height" content="453">
+<meta name="twitter:image-width" content="627">
+<meta name="twitter:image:alt" content="Two sampling runs on two tokens: revealed at different steps they agree, revealed at the same step they can disagree">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top quarto-banner">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Notes to Self</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html#category=Research"> 
+<span class="menu-text">Research</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html#category=Daily"> 
+<span class="menu-text">Daily</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<header id="title-block-header" class="quarto-title-block default page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-body">
+      <h1 class="title">Discrete Flow Matching (Part 2)</h1>
+            <p class="subtitle lead">The network only learns a denoiser</p>
+                  <div>
+        <div class="description">
+          The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler’s error is exactly 1/(2n) with n steps, and a corrector can repair it.
+        </div>
+      </div>
+                          <div class="quarto-categories">
+                <div class="quarto-category">Research</div>
+                <div class="quarto-category">Diffusion</div>
+                <div class="quarto-category">Flow-Matching</div>
+              </div>
+                  </div>
+  </div>
+    
+  
+  <div class="quarto-title-meta">
+
+      <div>
+      <div class="quarto-title-meta-heading">Author</div>
+      <div class="quarto-title-meta-contents">
+               <p>Jiwoo Shin </p>
+            </div>
+    </div>
+      
+      <div>
+      <div class="quarto-title-meta-heading">Published</div>
+      <div class="quarto-title-meta-contents">
+        <p class="date">December 8, 2026</p>
+      </div>
+    </div>
+    
+      
+    </div>
+    
+  
+  </header><div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-velocity-when-the-data-is-known" id="toc-the-velocity-when-the-data-is-known" class="nav-link active" data-scroll-target="#the-velocity-when-the-data-is-known">The velocity when the data is known</a></li>
+  <li><a href="#averaging-over-the-data-gives-the-denoiser" id="toc-averaging-over-the-data-gives-the-denoiser" class="nav-link" data-scroll-target="#averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</a></li>
+  <li><a href="#training" id="toc-training" class="nav-link" data-scroll-target="#training">Training</a></li>
+  <li><a href="#sampling" id="toc-sampling" class="nav-link" data-scroll-target="#sampling">Sampling</a></li>
+  <li><a href="#how-much-does-a-finite-step-cost" id="toc-how-much-does-a-finite-step-cost" class="nav-link" data-scroll-target="#how-much-does-a-finite-step-cost">How much does a finite step cost?</a></li>
+  <li><a href="#repairing-errors-with-a-corrector" id="toc-repairing-errors-with-a-corrector" class="nav-link" data-scroll-target="#repairing-errors-with-a-corrector">Repairing errors with a corrector</a></li>
+  <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content quarto-banner-title-block" id="quarto-document-content">
+
+
+
+
+
+
+<p>In <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/">Part 1</a> discrete flow matching got its two ingredients: the mixture path, and the probability velocity with its continuity equation. Two questions were left:</p>
+<blockquote class="blockquote">
+<p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <span class="math inline">\(x_1\)</span>, which is unknown when we generate?</p>
+</blockquote>
+<p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns.</p>
+<p>A short reminder of the notation. Time runs from the source at <span class="math inline">\(t=0\)</span> to the data at <span class="math inline">\(t=1\)</span>. Under the mixture path, each position has switched from its source token to its data token with probability <span class="math inline">\(\kappa_t\)</span>. The velocity <span class="math inline">\(u_t(x,z)\)</span> is the rate of the jump from the current value <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>, and it generates a path <span class="math inline">\(p_t\)</span> when <span class="math inline">\(\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\)</span>.</p>
+<section id="the-velocity-when-the-data-is-known" class="level2">
+<h2 class="anchored" data-anchor-id="the-velocity-when-the-data-is-known">The velocity when the data is known</h2>
+<p>Look at one position, and assume its data token <span class="math inline">\(x_1\)</span> is known. The <strong>conditional velocity</strong> is</p>
+<p><span class="math display">\[u_t(x,z\mid x_1)=\frac{\dot\kappa_t}{1-\kappa_t}\big[\delta_{x_1}(x)-\delta_z(x)\big]\]</span></p>
+<p>It satisfies the rate conditions and generates the mixture path given <span class="math inline">\(x_1\)</span>.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><em>Rate conditions.</em> For <span class="math inline">\(x\ne z\)</span> the entry is <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0\)</span>, because <span class="math inline">\(\dot\kappa_t\ge0\)</span> and <span class="math inline">\(1-\kappa_t&gt;0\)</span> for <span class="math inline">\(t&lt;1\)</span>. Summing over <span class="math inline">\(x\)</span> gives <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0\)</span>.</p>
+<p><em>Continuity equation.</em> Averaging the mixture path over <span class="math inline">\(x_0\)</span> gives the path given the data,</p>
+<p><span class="math display">\[p_t(x\mid x_1)=(1-\kappa_t)\,p_0(x\mid x_1)+\kappa_t\,\delta_{x_1}(x)\]</span></p>
+<p>where <span class="math inline">\(p_0(x\mid x_1)\)</span> is the distribution of the source token given the data. Differentiate in <span class="math inline">\(t\)</span>:</p>
+<p><span class="math display">\[\begin{aligned}
+\dot p_t(x\mid x_1)&amp;=\dot\kappa_t\big[\delta_{x_1}(x)-p_0(x\mid x_1)\big]\\
+&amp;=\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-(1-\kappa_t)\,p_0(x\mid x_1)-\kappa_t\,\delta_{x_1}(x)\Big]\\
+&amp;=\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-p_t(x\mid x_1)\Big]\\
+&amp;=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-\delta_z(x)\Big]\,p_t(z\mid x_1)\\
+&amp;=\sum_zu_t(x,z\mid x_1)\,p_t(z\mid x_1)
+\end{aligned}\]</span></p>
+<p>So the path given the data satisfies the continuity equation with the conditional velocity.</p>
+</div>
+</div>
+</div>
+<p><strong>What it says.</strong> Under the mixture path, switching from <span class="math inline">\(x_0\)</span> to <span class="math inline">\(x_1\)</span> happens once and is never undone. If the token has not switched (<span class="math inline">\(z\ne x_1\)</span>), it jumps <em>straight to the data token</em> at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>, and nowhere else. This rate is the probability of switching now, given not switched yet. If the token has switched (<span class="math inline">\(z=x_1\)</span>), the bracket is zero and it stays.</p>
+</section>
+<section id="averaging-over-the-data-gives-the-denoiser" class="level2">
+<h2 class="anchored" data-anchor-id="averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</h2>
+<p>When we generate, <span class="math inline">\(x_1\)</span> is unknown. So we average the conditional velocity over <span class="math inline">\(x_1\)</span>, given the current sequence <span class="math inline">\(X_t\)</span>. Only the term <span class="math inline">\(\delta_{x_1}(x)\)</span> involves <span class="math inline">\(x_1\)</span>, and its average is the probability that the data token at position <span class="math inline">\(i\)</span> is <span class="math inline">\(x\)</span>. The result is the <strong>marginal velocity</strong></p>
+<p><span class="math display">\[u_t^i(x,X_t)=\frac{\dot\kappa_t}{1-\kappa_t}\Big[p_{1\mid t}(x\mid X_t)-\delta_{X_t^i}(x)\Big],\qquad p_{1\mid t}(x\mid X_t)=\Pr(X_1^i=x\mid X_t)\]</span></p>
+<p>where <span class="math inline">\(p_{1\mid t}\)</span> is the <strong>probability denoiser</strong>. This velocity satisfies the rate conditions and generates the marginal path at position <span class="math inline">\(i\)</span>.</p>
+<blockquote class="blockquote">
+<p><strong>The scheduler is fixed in advance, so the denoiser <span class="math inline">\(p_{1\mid t}\)</span> is the only part of the velocity that the network has to learn.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Fix a position <span class="math inline">\(i\)</span>. Let <span class="math inline">\(x_1\)</span> be its data token and <span class="math inline">\(z\)</span> the current sequence, and write <span class="math inline">\(\delta_z(x)\)</span> for <span class="math inline">\(\delta_{z^i}(x)\)</span>. Bayes’ rule gives the posterior of <span class="math inline">\(x_1\)</span>,</p>
+<p><span class="math display">\[\Pr(X_1^i=x_1\mid X_t=z)=\frac{p_t(z\mid x_1)\,\Pr(X_1^i=x_1)}{p_t(z)}\]</span></p>
+<p>Then</p>
+<p><span class="math display">\[\begin{aligned}
+\dot p_t^i(x)&amp;=\sum_{x_1}\dot p_t^i(x\mid x_1)\,\Pr(X_1^i=x_1)\\
+&amp;=\sum_{x_1}\sum_zu_t(x,z\mid x_1)\,p_t(z\mid x_1)\,\Pr(X_1^i=x_1)\\
+&amp;=\sum_z\Big[\sum_{x_1}u_t(x,z\mid x_1)\,\Pr(X_1^i=x_1\mid X_t=z)\Big]\,p_t(z)\\
+&amp;=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\Big[\sum_{x_1}\delta_{x_1}(x)\,\Pr(X_1^i=x_1\mid X_t=z)-\delta_z(x)\Big]\,p_t(z)\\
+&amp;=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\big[p_{1\mid t}(x\mid z)-\delta_z(x)\big]\,p_t(z)\\
+&amp;=\sum_zu_t^i(x,z)\,p_t(z)
+\end{aligned}\]</span></p>
+<p>The second line is the continuity equation given <span class="math inline">\(x_1\)</span>, and the third is Bayes’ rule. So the marginal path at position <span class="math inline">\(i\)</span> satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.</p>
+</div>
+</div>
+</div>
+<p><strong>The same formula as continuous flow matching.</strong> In continuous space, <span class="math inline">\(X_t=(1-\kappa_t)X_0+\kappa_tX_1\)</span> gives <span class="math inline">\(\dot X_t=\frac{\dot\kappa_t}{1-\kappa_t}(X_1-X_t)\)</span>, and averaging over <span class="math inline">\(X_1\)</span> given <span class="math inline">\(X_t\)</span> gives</p>
+<p><span class="math display">\[u_t(X_t)=\frac{\dot\kappa_t}{1-\kappa_t}\big(\hat x_{1\mid t}(X_t)-X_t\big),\qquad\hat x_{1\mid t}(X_t)=\mathbb E[X_1\mid X_t]\]</span></p>
+<p>The discrete velocity is this formula with the predicted point <span class="math inline">\(\hat x_{1\mid t}\)</span> replaced by the predicted distribution <span class="math inline">\(p_{1\mid t}\)</span>, and the point <span class="math inline">\(X_t\)</span> replaced by the one-hot vector <span class="math inline">\(\delta_{X_t^i}\)</span>.</p>
+</section>
+<section id="training" class="level2">
+<h2 class="anchored" data-anchor-id="training">Training</h2>
+<p>The network learns the denoiser with a cross-entropy loss. From <span class="math inline">\(X_t\)</span>, built by the mixture path, it predicts the data token at every position:</p>
+<p><span class="math display">\[\mathcal L_{\mathrm{CE}}(\theta)=\mathbb E_{t,\,x_1,\,X_t}\Big[-\sum_i\log p^\theta_{1\mid t}(x_1^i\mid X_t)\Big]\]</span></p>
+<p>One training step, as a sketch with <span class="math inline">\(\kappa_t=t\)</span>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>x1 <span class="op">=</span> sample_data()                        <span class="co"># N token ids from the data</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>x0 <span class="op">=</span> sample_source(N)                     <span class="co"># all [M], or N random tokens</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> rng.random()                          <span class="co"># t ~ U(0, 1)</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>from_data <span class="op">=</span> rng.random(N) <span class="op">&lt;</span> t             <span class="co"># each position: data w.p. kappa_t</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>xt <span class="op">=</span> np.where(from_data, x1, x0)          <span class="co"># the mixture path</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>logits <span class="op">=</span> model(xt, t)                     <span class="co"># one row of logits per position</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>loss <span class="op">=</span> cross_entropy(logits, x1).<span class="bu">sum</span>()    <span class="co"># predict the data token everywhere</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy with a weight on each <span class="math inline">\(t\)</span>. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM does not need a likelihood, so it uses the plain cross-entropy. At every <span class="math inline">\(t\)</span> the cross-entropy is minimized by the true denoiser, so both losses have the same minimizer.</p>
+</section>
+<section id="sampling" class="level2">
+<h2 class="anchored" data-anchor-id="sampling">Sampling</h2>
+<p>The sampler starts from a source sequence and takes <span class="math inline">\(n\)</span> Euler steps of size <span class="math inline">\(h=1/n\)</span> with the marginal velocity. One step at position <span class="math inline">\(i\)</span> is</p>
+<p><span class="math display">\[\begin{aligned}
+\delta_{X_t^i}+h\,u_t^i(\cdot,X_t)&amp;=\delta_{X_t^i}+h\,\frac{\dot\kappa_t}{1-\kappa_t}\Big[p_{1\mid t}(\cdot\mid X_t)-\delta_{X_t^i}\Big]\\
+&amp;=(1-\gamma)\,\delta_{X_t^i}+\gamma\,p_{1\mid t}(\cdot\mid X_t),\qquad\gamma=\frac{h\,\dot\kappa_t}{1-\kappa_t}
+\end{aligned}\]</span></p>
+<p>So a position is redrawn from the denoiser with probability <span class="math inline">\(\gamma\)</span>, and otherwise it keeps its token. As a sketch, again with <span class="math inline">\(\kappa_t=t\)</span>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> sample_source(N)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> k <span class="op">/</span> n</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    probs <span class="op">=</span> softmax(model(x, t))          <span class="co"># the denoiser, one row per position</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    gamma <span class="op">=</span> (<span class="dv">1</span> <span class="op">/</span> n) <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> t)             <span class="co"># h * kappa_dot / (1 - kappa)</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    jump <span class="op">=</span> rng.random(N) <span class="op">&lt;</span> gamma          <span class="co"># which positions are redrawn</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
+</section>
+<section id="how-much-does-a-finite-step-cost" class="level2">
+<h2 class="anchored" data-anchor-id="how-much-does-a-finite-step-cost">How much does a finite step cost?</h2>
+<p>The Euler step updates all positions in parallel, from the same <span class="math inline">\(X_t\)</span>. Within one step the positions are treated as independent. A small example shows what this costs.</p>
+<p>Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and <span class="math inline">\(\kappa_t=t\)</span>, and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each. Any error therefore comes from the sampler.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="two-runs.png" class="img-fluid figure-img" style="width:70.0%" alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data."></p>
+<figcaption>Two sampling runs with <span class="math inline">\(n=3\)</span> steps. Time runs downward, and blue marks a token revealed in that step.</figcaption>
+</figure>
+</div>
+<p>If the positions are revealed in different steps, the later one copies the earlier one. If they are revealed in the same step, both guess independently and disagree with probability <span class="math inline">\(1/2\)</span>.</p>
+<p>How often does the second case happen? At step <span class="math inline">\(k\)</span> (time <span class="math inline">\(t=k/n\)</span>) a masked position is revealed with probability</p>
+<p><span class="math display">\[\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}\]</span></p>
+<p>A position is still masked at step <span class="math inline">\(k\)</span> with probability</p>
+<p><span class="math display">\[\prod_{l=0}^{k-1}(1-\gamma_l)=\prod_{l=0}^{k-1}\frac{n-l-1}{n-l}=\frac{n-k}{n}\]</span></p>
+<p>The two positions move independently, so</p>
+<p><span class="math display">\[P(\text{both revealed in the same step})=\sum_{k=0}^{n-1}\Big(\frac{n-k}{n}\cdot\frac{1}{n-k}\Big)^2=\sum_{k=0}^{n-1}\frac{1}{n^2}=\frac1n\]</span></p>
+<p>Half of these runs disagree:</p>
+<p><span class="math display">\[P(\text{AB or BA})=\frac12\cdot\frac1n=\frac{1}{2n}\]</span></p>
+<blockquote class="blockquote">
+<p><strong>With an exact denoiser, the sampler still produces a pair that is never in the data with probability <span class="math inline">\(1/(2n)\)</span>. The error shrinks in proportion to the step size.</strong></p>
+</blockquote>
+<p>The code checks this by simulation.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>M, A, B <span class="op">=</span> <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>                  <span class="co"># mask, and the two real tokens</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mismatch(n_steps, n_samples<span class="op">=</span><span class="dv">200_000</span>):</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.full((n_samples, <span class="dv">2</span>), M)   <span class="co"># every sample starts as "MM" (t = 0)</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n_steps):         <span class="co"># step k goes from t = k/n to t = (k+1)/n</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        gamma <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> (n_steps <span class="op">-</span> k)  <span class="co"># gamma = h * kappa_dot / (1 - kappa)</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> x.copy()</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>            other <span class="op">=</span> x[:, <span class="dv">1</span> <span class="op">-</span> i]      <span class="co"># the other position, read from x_t</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            <span class="co"># exact denoiser: copy the other token if it is revealed,</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>            <span class="co"># otherwise A or B with probability 1/2 each</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>            guess <span class="op">=</span> np.where(other <span class="op">!=</span> M, other, rng.choice([A, B], n_samples))</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>            <span class="co"># w.p. gamma a masked position is redrawn from the denoiser</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>            jump <span class="op">=</span> (x[:, i] <span class="op">==</span> M) <span class="op">&amp;</span> (rng.random(n_samples) <span class="op">&lt;</span> gamma)</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>            new[jump, i] <span class="op">=</span> guess[jump]</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> new                      <span class="co"># both positions used the same x_t</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(x[:, <span class="dv">0</span>] <span class="op">!=</span> x[:, <span class="dv">1</span>])   <span class="co"># fraction of "AB" or "BA"</span></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>]:</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"n = </span><span class="sc">{</span>n<span class="sc">:2d}</span><span class="ss"> | mismatch (simulated) : </span><span class="sc">{</span>mismatch(n)<span class="sc">:.4f}</span><span class="ss">"</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f" | 1/(2n) : </span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> n)<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>n =  1 | mismatch (simulated) : 0.5017 | 1/(2n) : 0.5000
+n =  2 | mismatch (simulated) : 0.2513 | 1/(2n) : 0.2500
+n =  4 | mismatch (simulated) : 0.1248 | 1/(2n) : 0.1250
+n =  8 | mismatch (simulated) : 0.0624 | 1/(2n) : 0.0625
+n = 16 | mismatch (simulated) : 0.0309 | 1/(2n) : 0.0312
+n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="mismatch.png" class="img-fluid figure-img" style="width:60.0%" alt="Log-log plot: simulated points for n from 1 to 32 lie on the line 1/(2n)"></p>
+<figcaption>The probability that the two tokens disagree, against the number of Euler steps.</figcaption>
+</figure>
+</div>
+</section>
+<section id="repairing-errors-with-a-corrector" class="level2">
+<h2 class="anchored" data-anchor-id="repairing-errors-with-a-corrector">Repairing errors with a corrector</h2>
+<p>With a mask source, the sampler cannot repair such an error: a revealed token is never changed again. The lecture presents one remedy, the <em>corrector</em> of <a href="https://arxiv.org/abs/2205.14987">Campbell et al.&nbsp;(2022)</a>.</p>
+<p>For this section only, I use the notation of that paper. Time runs in the noising direction, <span class="math inline">\(q_t\)</span> is the distribution at time <span class="math inline">\(t\)</span>, and a rate carries the current state first: <span class="math inline">\(R_t(x,y)\)</span> is the noising rate of the jump <span class="math inline">\(x\to y\)</span>, and <span class="math inline">\(\hat R_t(x,y)\)</span> is the rate of the same jump in the generating process. After a sampling step, the corrector takes extra steps at the same <span class="math inline">\(t\)</span> with the sum of the two rates:</p>
+<p><span class="math display">\[R_t^c=R_t+\hat R_t\]</span></p>
+<blockquote class="blockquote">
+<p><strong><span class="math inline">\(q_t\)</span> is a stationary distribution of the corrector rate: <span class="math inline">\(\sum_xq_t(x)\,R_t^c(x,y)=0\)</span> for every <span class="math inline">\(y\)</span>.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
+<p><span class="math display">\[\begin{aligned}
+\sum_xq_t(x)\,\hat R_t(x,y)&amp;=\sum_{x\ne y}q_t(y)\,R_t(y,x)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
+&amp;=-q_t(y)\,R_t(y,y)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
+&amp;=-\partial_tq_t(y)
+\end{aligned}\]</span></p>
+<p>The second line holds because row <span class="math inline">\(y\)</span> of <span class="math inline">\(R_t\)</span> sums to 0. Adding the continuity equation gives <span class="math inline">\(\sum_xq_t(x)\,R_t^c(x,y)=\partial_tq_t(y)-\partial_tq_t(y)=0\)</span>.</p>
+</div>
+</div>
+</div>
+<p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time <span class="math inline">\(t\)</span> unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.</p>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>The marginal velocity is <em>a</em> velocity that generates the mixture path. It is not the only one, because many velocities generate the same path. <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/">Part 3</a> asks which one is the best, and finds a closed form that works for any path.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
+<li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+/* GoatCounter: visitor tracking + footer counter (Total / Today / Yesterday).
+   Setup: sign up at goatcounter.com, then put your site code below.
+   Also enable "Allow adding visitor counts on your website" in
+   GoatCounter Settings so the counter API is publicly readable. */
+(function () {
+  var GC_CODE = "jiwooshin";
+  if (GC_CODE.indexOf("GOATCOUNTER") === 0) return; // not configured yet
+  var site = "https://" + GC_CODE + ".goatcounter.com";
+
+  // tracking snippet
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "https://gc.zgo.at/count.js";
+  s.setAttribute("data-goatcounter", site + "/count");
+  document.head.appendChild(s);
+
+  // footer counter: runs after the DOM is ready (this script is injected
+  // before the footer markup exists)
+  var run = function () {
+    var footer = document.querySelector(".nav-footer");
+    if (!footer) return;
+    var slot = footer.querySelector(".nav-footer-right");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.className = "nav-footer-right";
+      footer.appendChild(slot);
+    }
+    var el = document.createElement("span");
+    el.className = "visitor-stats";
+    slot.appendChild(el);
+    var d2s = function (d) {
+      var p = function (n) { return String(n).padStart(2, "0"); };
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    };
+    var now = new Date();
+    var today = d2s(now);
+    var yest = d2s(new Date(now.getTime() - 864e5));
+    // GoatCounter caches counter responses for hours, and only recognized
+    // params (start/end) form the cache key. Rotating an ancient start date
+    // by hour gives fresh numbers (max ~1h stale) while sharing the cache
+    // within each hour. Note: "end" excludes that day, hence the subtraction.
+    var ancient = "2020-01-" + String(now.getHours() + 1).padStart(2, "0");
+    var get = function (qs) {
+      return fetch(site + "/counter/TOTAL.json" + qs)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return null;
+          // unique visitors (sessions), not raw pageviews
+          var n = j.count_unique != null ? j.count_unique : j.count;
+          return parseInt(String(n).replace(/[^0-9]/g, ""), 10);
+        })
+        .catch(function () { return null; });
+    };
+    Promise.all([
+      get("?start=" + ancient),                      // all-time
+      get("?start=" + ancient + "&end=" + today),    // before today
+      get("?start=" + ancient + "&end=" + yest),     // before yesterday
+    ]).then(function (v) {
+      var total = v[0], beforeToday = v[1], beforeYest = v[2];
+      if (total == null || isNaN(total)) return;
+      var fmt = function (n) { return n == null || isNaN(n) || n < 0 ? "0" : String(n); };
+      var todayN = beforeToday == null ? null : total - beforeToday;
+      var yestN = beforeToday == null || beforeYest == null ? null : beforeToday - beforeYest;
+      el.textContent =
+        "Total " + total + " · Today " + fmt(todayN) + " · Yesterday " + fmt(yestN);
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
+})();
+</script>
+<script>
+/* Prev/next + related posts, built from the home listing.
+   Runs on every post page; new posts are picked up automatically. */
+(async () => {
+  const offsetMeta = document.querySelector('meta[name="quarto:offset"]');
+  if (!offsetMeta) return;
+  const indexUrl = new URL(offsetMeta.content + "index.html", window.location.href);
+
+  let doc;
+  try {
+    const res = await fetch(indexUrl.href);
+    if (!res.ok) return;
+    doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  } catch (e) {
+    return;
+  }
+
+  const norm = (p) => p.replace(/index\.html$/, "");
+  const here = norm(window.location.pathname);
+
+  // listing is already sorted date-desc
+  const items = [...doc.querySelectorAll(".quarto-listing-default .quarto-post")]
+    .map((el) => {
+      const a = el.querySelector(".listing-title a");
+      if (!a) return null;
+      const url = new URL(a.getAttribute("href"), indexUrl);
+      let cats = [];
+      try {
+        cats = decodeURIComponent(atob(el.dataset.categories || "")).split(",").filter(Boolean);
+      } catch (e) {}
+      const img = el.querySelector(".thumbnail-image");
+      const dateEl = el.querySelector(".listing-date");
+      return {
+        href: url.href,
+        path: norm(url.pathname),
+        title: a.textContent.trim(),
+        date: dateEl ? dateEl.textContent.trim() : "",
+        image: img ? new URL(img.getAttribute("src"), indexUrl).href : null,
+        cats: cats,
+      };
+    })
+    .filter(Boolean);
+
+  const idx = items.findIndex((it) => it.path === here);
+  if (idx === -1 || items.length < 2) return;
+  const current = items[idx];
+  const newer = idx > 0 ? items[idx - 1] : null;
+  const older = idx < items.length - 1 ? items[idx + 1] : null;
+
+  // related: most shared categories first; ties keep date order
+  const related = items
+    .filter((_, i) => i !== idx)
+    .map((it) => ({ it, s: it.cats.filter((c) => current.cats.includes(c)).length }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 3)
+    .map((x) => x.it);
+
+  const esc = (s) =>
+    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const navItem = (post, cls, label) =>
+    post
+      ? `<a class="post-nav-item ${cls}" href="${post.href}">
+           <span class="post-nav-label">${label}</span>
+           <span class="post-nav-title">${esc(post.title)}</span>
+         </a>`
+      : `<span></span>`;
+
+  const wrap = document.createElement("div");
+  wrap.className = "post-footer-nav";
+  wrap.innerHTML = `
+    <nav class="post-nav">
+      ${navItem(older, "post-nav-prev", "&larr; Older")}
+      ${navItem(newer, "post-nav-next", "Newer &rarr;")}
+    </nav>
+    ${
+      related.length
+        ? `<section class="related-posts">
+             <div class="related-posts-title">Related posts</div>
+             <div class="related-posts-grid">
+               ${related
+                 .map(
+                   (r) => `
+                 <a class="related-card" href="${r.href}">
+                   ${r.image ? `<img class="related-card-image" src="${r.image}" alt="">` : ""}
+                   <span class="related-card-title">${esc(r.title)}</span>
+                   <span class="related-card-date">${esc(r.date)}</span>
+                 </a>`
+                 )
+                 .join("")}
+             </div>
+           </section>`
+        : ""
+    }
+  `;
+
+  const main = document.getElementById("quarto-document-content");
+  if (main) main.appendChild(wrap);
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/jiwooshin-kr\.github\.io\/blog\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<input type="hidden" id="giscus-base-theme" value="light">
+<input type="hidden" id="giscus-alt-theme" value="dark">
+<script>
+  function loadGiscus() {
+    // Function to get the theme based on body class
+    const getTheme = () => {
+      let baseTheme = document.getElementById('giscus-base-theme').value;
+      let altTheme = document.getElementById('giscus-alt-theme').value;
+      if (authorPrefersDark) {
+          [baseTheme, altTheme] = [altTheme, baseTheme];
+      }
+      return document.body.classList.contains('quarto-dark') ? altTheme : baseTheme;
+    };
+    const script = document.createElement("script");
+    script.src = "https://giscus.app/client.js";
+    script.async = true;
+    script.dataset.repo = "jiwooshin-kr/blog";
+    script.dataset.repoId = "R_kgDOTPVNpg";
+    script.dataset.category = "Announcements";
+    script.dataset.categoryId = "DIC_kwDOTPVNps4DAq0B";
+    script.dataset.mapping = "pathname";
+    script.dataset.reactionsEnabled = "1";
+    script.dataset.emitMetadata = "0";
+    script.dataset.inputPosition = "top";
+    script.dataset.theme = getTheme();
+    script.dataset.lang = "en";
+    script.crossOrigin = "anonymous";
+    // Append the script to the desired div instead of at the end of the body
+    document.getElementById("quarto-content").appendChild(script);
+  }
+  loadGiscus();
+</script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Jiwoo Shin</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

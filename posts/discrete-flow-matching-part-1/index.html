@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Jiwoo Shin">
+<meta name="dcterms.date" content="2026-12-08">
+<meta name="description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+
+<title>Discrete Flow Matching (Part 1) – Jiwoo Shin</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../favicon.png" rel="icon" type="image/png">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-0a6b7249c26820e032cb0bd839ff02b1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5d9b4afeaa93ab2447d0c22245fa662a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Discrete Flow Matching (Part 1) – Jiwoo Shin">
+<meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+<meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
+<meta property="og:site_name" content="Jiwoo Shin">
+<meta property="og:image:height" content="571">
+<meta property="og:image:width" content="1311">
+<meta property="og:image:alt" content="A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens">
+<meta name="twitter:title" content="Discrete Flow Matching (Part 1) – Jiwoo Shin">
+<meta name="twitter:description" content="Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.">
+<meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
+<meta name="twitter:image-height" content="571">
+<meta name="twitter:image-width" content="1311">
+<meta name="twitter:image:alt" content="A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top quarto-banner">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Notes to Self</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html#category=Research"> 
+<span class="menu-text">Research</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html#category=Daily"> 
+<span class="menu-text">Daily</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<header id="title-block-header" class="quarto-title-block default page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-body">
+      <h1 class="title">Discrete Flow Matching (Part 1)</h1>
+            <p class="subtitle lead">Move probability, not points</p>
+                  <div>
+        <div class="description">
+          Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation.
+        </div>
+      </div>
+                          <div class="quarto-categories">
+                <div class="quarto-category">Research</div>
+                <div class="quarto-category">Diffusion</div>
+                <div class="quarto-category">Flow-Matching</div>
+              </div>
+                  </div>
+  </div>
+    
+  
+  <div class="quarto-title-meta">
+
+      <div>
+      <div class="quarto-title-meta-heading">Author</div>
+      <div class="quarto-title-meta-contents">
+               <p>Jiwoo Shin </p>
+            </div>
+    </div>
+      
+      <div>
+      <div class="quarto-title-meta-heading">Published</div>
+      <div class="quarto-title-meta-contents">
+        <p class="date">December 8, 2026</p>
+      </div>
+    </div>
+    
+      
+    </div>
+    
+  
+  </header><div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#flow-matching-in-one-paragraph" id="toc-flow-matching-in-one-paragraph" class="nav-link active" data-scroll-target="#flow-matching-in-one-paragraph">Flow matching in one paragraph</a></li>
+  <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation">Notation</a></li>
+  <li><a href="#the-mixture-path" id="toc-the-mixture-path" class="nav-link" data-scroll-target="#the-mixture-path">The mixture path</a></li>
+  <li><a href="#probability-velocity" id="toc-probability-velocity" class="nav-link" data-scroll-target="#probability-velocity">Probability velocity</a></li>
+  <li><a href="#the-continuity-equation" id="toc-the-continuity-equation" class="nav-link" data-scroll-target="#the-continuity-equation">The continuity equation</a></li>
+  <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content quarto-banner-title-block" id="quarto-document-content">
+
+
+
+
+
+
+<p>Flow matching made continuous generative models simpler. We choose any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can the same be done for text? A token cannot be averaged with another token, and it cannot move by a small amount. It can only stay or jump.</p>
+<p>Discrete Flow Matching (DFM, <a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.</p>
+<p>These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof.&nbsp;Jong Chul Ye. The structure follows the lecture. The numerical examples, the figures and the code are my own.</p>
+<ul>
+<li><strong>Part 1</strong> (this post) builds the path and the velocity.</li>
+<li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> finds the velocity of the path, shows that the network only has to learn a denoiser, and measures the error of the sampler.</li>
+<li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/">Part 3</a> asks which velocity is the best one for a given path.</li>
+</ul>
+<section id="flow-matching-in-one-paragraph" class="level2">
+<h2 class="anchored" data-anchor-id="flow-matching-in-one-paragraph">Flow matching in one paragraph</h2>
+<p>A continuous flow model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) draws a source sample <span class="math inline">\(X_0\)</span> and a data sample <span class="math inline">\(X_1\)</span> and <em>defines</em> the states in between by interpolation:</p>
+<p><span class="math display">\[X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0\]</span></p>
+<p>The distributions <span class="math inline">\(p_t\)</span> of <span class="math inline">\(X_t\)</span> form the <strong>probability path</strong>, and the field <span class="math inline">\(u_t\)</span> that moves samples along it is the <strong>velocity</strong>. The model learns the velocity and samples by integrating <span class="math inline">\(\dot X_t=u_t(X_t)\)</span> from <span class="math inline">\(t=0\)</span> to <span class="math inline">\(t=1\)</span>.</p>
+<p>So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so <span class="math inline">\(\dot X_t\)</span> is not defined either.</p>
+</section>
+<section id="notation" class="level2">
+<h2 class="anchored" data-anchor-id="notation">Notation</h2>
+<p>I follow the notation of the DFM paper.</p>
+<ul>
+<li><strong>Time runs from noise to data.</strong> <span class="math inline">\(t=0\)</span> is the <em>source</em> (noise) and <span class="math inline">\(t=1\)</span> is the <em>data</em>. This is the opposite of the usual diffusion convention.</li>
+<li><strong>A superscript is a position.</strong> A sequence is <span class="math inline">\(x=(x^1,\dots,x^N)\)</span>, and <span class="math inline">\(x^i\)</span> is the token at position <span class="math inline">\(i\)</span>.</li>
+<li><strong>Source and data.</strong> <span class="math inline">\(X_0\sim p\)</span> is a source sequence and <span class="math inline">\(X_1\sim q\)</span> is a data sequence. Their joint distribution <span class="math inline">\(\pi(x_0,x_1)\)</span> is called the <em>coupling</em>.</li>
+<li><span class="math inline">\(\delta_y(x)\)</span> is 1 if <span class="math inline">\(x=y\)</span> and 0 otherwise.</li>
+</ul>
+</section>
+<section id="the-mixture-path" class="level2">
+<h2 class="anchored" data-anchor-id="the-mixture-path">The mixture path</h2>
+<p>The first ingredient is the path. At time <span class="math inline">\(t\)</span>, each position takes its data value with probability <span class="math inline">\(\kappa_t\)</span> and keeps its source value otherwise. The <strong>scheduler</strong> <span class="math inline">\(\kappa_t\)</span> is non-decreasing with <span class="math inline">\(\kappa_0=0\)</span> and <span class="math inline">\(\kappa_1=1\)</span>. Given a source sequence <span class="math inline">\(x_0\)</span> and a data sequence <span class="math inline">\(x_1\)</span>, the path at position <span class="math inline">\(i\)</span> is</p>
+<p><span class="math display">\[p_t(x^i\mid x_0,x_1)=(1-\kappa_t)\,\delta_{x_0^i}(x^i)+\kappa_t\,\delta_{x_1^i}(x^i)\]</span></p>
+<p>and the positions are independent given <span class="math inline">\((x_0,x_1)\)</span>. This is the <strong>mixture path</strong>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Rule for the intermediate state</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Continuous FM</td>
+<td style="text-align: left;"><span class="math inline">\(X_t=(1-\kappa_t)X_0+\kappa_tX_1\)</span>: average the endpoints</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Discrete FM</td>
+<td style="text-align: left;"><span class="math inline">\(X_t^i=X_1^i\)</span> with probability <span class="math inline">\(\kappa_t\)</span>, else <span class="math inline">\(X_0^i\)</span>: pick one endpoint per position</td>
+</tr>
+</tbody>
+</table>
+<p>Averaging over the coupling gives the path of <span class="math inline">\(X_t\)</span> itself:</p>
+<p><span class="math display">\[p_t(x)=\sum_{x_0,x_1}p_t(x\mid x_0,x_1)\,\pi(x_0,x_1)\]</span></p>
+<p>Since <span class="math inline">\(\kappa_0=0\)</span> and <span class="math inline">\(\kappa_1=1\)</span>, it starts at the source, <span class="math inline">\(p_0=p\)</span>, and ends at the data, <span class="math inline">\(p_1=q\)</span>. This holds for any scheduler and any coupling, which are the two design choices of DFM.</p>
+<p>There are two common sources.</p>
+<ul>
+<li><strong>Mask source.</strong> <span class="math inline">\(x_0=(\texttt{[M]},\dots,\texttt{[M]})\)</span>. This gives masked diffusion.</li>
+<li><strong>Uniform source.</strong> <span class="math inline">\(x_0\)</span> is made of random tokens. This gives uniform-state diffusion.</li>
+</ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="mixture-path.png" class="img-fluid figure-img" alt="Five rows from t = 0 to t = 1. On the left all tokens start as [M] and are revealed one by one. On the right they start as random words and are replaced one by one."></p>
+<figcaption>The mixture path with <span class="math inline">\(\kappa_t=t\)</span> on one sentence. On average a fraction <span class="math inline">\(\kappa_t\)</span> of the positions has switched to the data token.</figcaption>
+</figure>
+</div>
+<p>In the figure the random source tokens are red only for us. A model sees just the tokens, and with a uniform source it cannot tell which positions have already switched.</p>
+</section>
+<section id="probability-velocity" class="level2">
+<h2 class="anchored" data-anchor-id="probability-velocity">Probability velocity</h2>
+<p>The second ingredient is the object that <em>generates</em> a path. In continuous space a velocity moves the <strong>point</strong>. One Euler step of size <span class="math inline">\(h\)</span> is</p>
+<p><span class="math display">\[X_{t+h}=X_t+h\,u_t(X_t)\]</span></p>
+<p>A token cannot move by a small amount. What can change by an amount proportional to <span class="math inline">\(h\)</span> is the <em>probability</em> of where the token is after the step. So DFM moves the <strong>probability</strong>. Its Euler step at position <span class="math inline">\(i\)</span> is</p>
+<p><span class="math display">\[X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^i(\cdot,X_t)\]</span></p>
+<p>The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds <span class="math inline">\(h\)</span> times the <strong>probability velocity</strong> <span class="math inline">\(u_t^i(\cdot,X_t)\)</span>. Its entry <span class="math inline">\(u_t^i(x^i,z)\)</span> is the rate at which position <span class="math inline">\(i\)</span> jumps from its current value <span class="math inline">\(z^i\)</span> to <span class="math inline">\(x^i\)</span>, given the current sequence <span class="math inline">\(z\)</span>. Note the order: the target comes first.</p>
+<p>When only one position is involved, I drop the superscript and write <span class="math inline">\(u_t(x,z)\)</span> for the rate of the jump from <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>.</p>
+<p><strong>Rate conditions.</strong> For the step to be a probability distribution, the velocity must satisfy</p>
+<p><span class="math display">\[u_t(x,z)\ge0\quad\text{for }x\ne z,\qquad\sum_xu_t(x,z)=0\]</span></p>
+<ul>
+<li><strong>The entries sum to one.</strong> <span class="math inline">\(\sum_x[\delta_z(x)+h\,u_t(x,z)]=1+h\cdot0=1\)</span>, by the second condition.</li>
+<li><strong>The entries are non-negative.</strong> For <span class="math inline">\(x\ne z\)</span> the entry is <span class="math inline">\(h\,u_t(x,z)\ge0\)</span>, by the first condition. The entry at <span class="math inline">\(x=z\)</span>, the probability of staying, is <span class="math inline">\(1+h\,u_t(z,z)\)</span>. Here <span class="math inline">\(u_t(z,z)=-\sum_{x\ne z}u_t(x,z)\le0\)</span>, so this entry is non-negative only if <span class="math inline">\(h\,\lvert u_t(z,z)\rvert\le1\)</span>.</li>
+</ul>
+<p>So the rate conditions alone are not enough. The step size must also be small enough.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="euler-step.png" class="img-fluid figure-img" alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."></p>
+<figcaption>One Euler step from the token “tea” with <span class="math inline">\(h=0.2\)</span>, for the rates <span class="math inline">\(u(\text{coffee},\text{tea})=2\)</span> and <span class="math inline">\(u(\text{milk},\text{tea})=0.5\)</span>. The velocity moves probability, not the token itself.</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-continuity-equation" class="level2">
+<h2 class="anchored" data-anchor-id="the-continuity-equation">The continuity equation</h2>
+<p>In continuous space a velocity <em>generates</em> a path when the two satisfy the continuity equation <span class="math inline">\(\dot p_t+\mathrm{div}(p_tu_t)=0\)</span>. The discrete version, for a single token, is</p>
+<p><span class="math display">\[\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\]</span></p>
+<p>It is also called the Kolmogorov forward equation.</p>
+<blockquote class="blockquote">
+<p><strong>A velocity generates a path when it satisfies the rate conditions and the continuity equation.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Derivation from one Euler step">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Derivation from one Euler step
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Let <span class="math inline">\(o(h)\)</span> be a term with <span class="math inline">\(o(h)/h\to0\)</span> as <span class="math inline">\(h\to0\)</span>. It collects what the one-step rule leaves out, such as jumping twice within one step.</p>
+<p><span class="math display">\[\begin{aligned}
+p_{t+h}(x)&amp;=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
+&amp;=\sum_z\big[\delta_z(x)+h\,u_t(x,z)+o(h)\big]\,p_t(z)\\
+&amp;=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)+o(h)
+\end{aligned}\]</span></p>
+<p>Subtracting <span class="math inline">\(p_t(x)\)</span>, dividing by <span class="math inline">\(h\)</span> and letting <span class="math inline">\(h\to0\)</span> gives the continuity equation.</p>
+</div>
+</div>
+</div>
+<p><strong>Inflow minus outflow.</strong> Split off the term <span class="math inline">\(z=x\)</span> and use the second rate condition in the form <span class="math inline">\(u_t(x,x)=-\sum_{z\ne x}u_t(z,x)\)</span>:</p>
+<p><span class="math display">\[\dot p_t(x)=\sum_{z\ne x}\Big[\underbrace{u_t(x,z)\,p_t(z)}_{\text{flow }z\to x}-\underbrace{u_t(z,x)\,p_t(x)}_{\text{flow }x\to z}\Big]\]</span></p>
+<p>The product <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span> is the probability <strong>flux</strong> from <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>: the jump rate times the mass at <span class="math inline">\(z\)</span>. The equation says that the mass at <span class="math inline">\(x\)</span> changes by its inflow minus its outflow, which is <span class="math inline">\(\dot p_t=-\mathrm{div}(j_t)\)</span> in discrete form. Part 3 uses this form.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Continuous</th>
+<th style="text-align: left;">Discrete</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Velocity</td>
+<td style="text-align: left;"><span class="math inline">\(u_t(x)\in\mathbb R^n\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(u_t(\cdot,z)\)</span>, a vector over the vocabulary that sums to 0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Flux</td>
+<td style="text-align: left;"><span class="math inline">\(p_t(x)\,u_t(x)\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Continuity</td>
+<td style="text-align: left;"><span class="math inline">\(\dot p_t+\mathrm{div}(p_tu_t)=0\)</span></td>
+<td style="text-align: left;"><span class="math inline">\(\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\)</span></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>We now have a path, the mixture path, and a test for whether a velocity generates a path. Two questions remain. Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data, which is unknown when we generate? <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> answers both.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
+<li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le, <em>Flow Matching for Generative Modeling</em>, ICLR 2023.</li>
+<li>X. Liu, C. Gong, Q. Liu, <em>Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</em>, ICLR 2023.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+/* GoatCounter: visitor tracking + footer counter (Total / Today / Yesterday).
+   Setup: sign up at goatcounter.com, then put your site code below.
+   Also enable "Allow adding visitor counts on your website" in
+   GoatCounter Settings so the counter API is publicly readable. */
+(function () {
+  var GC_CODE = "jiwooshin";
+  if (GC_CODE.indexOf("GOATCOUNTER") === 0) return; // not configured yet
+  var site = "https://" + GC_CODE + ".goatcounter.com";
+
+  // tracking snippet
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "https://gc.zgo.at/count.js";
+  s.setAttribute("data-goatcounter", site + "/count");
+  document.head.appendChild(s);
+
+  // footer counter: runs after the DOM is ready (this script is injected
+  // before the footer markup exists)
+  var run = function () {
+    var footer = document.querySelector(".nav-footer");
+    if (!footer) return;
+    var slot = footer.querySelector(".nav-footer-right");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.className = "nav-footer-right";
+      footer.appendChild(slot);
+    }
+    var el = document.createElement("span");
+    el.className = "visitor-stats";
+    slot.appendChild(el);
+    var d2s = function (d) {
+      var p = function (n) { return String(n).padStart(2, "0"); };
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    };
+    var now = new Date();
+    var today = d2s(now);
+    var yest = d2s(new Date(now.getTime() - 864e5));
+    // GoatCounter caches counter responses for hours, and only recognized
+    // params (start/end) form the cache key. Rotating an ancient start date
+    // by hour gives fresh numbers (max ~1h stale) while sharing the cache
+    // within each hour. Note: "end" excludes that day, hence the subtraction.
+    var ancient = "2020-01-" + String(now.getHours() + 1).padStart(2, "0");
+    var get = function (qs) {
+      return fetch(site + "/counter/TOTAL.json" + qs)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return null;
+          // unique visitors (sessions), not raw pageviews
+          var n = j.count_unique != null ? j.count_unique : j.count;
+          return parseInt(String(n).replace(/[^0-9]/g, ""), 10);
+        })
+        .catch(function () { return null; });
+    };
+    Promise.all([
+      get("?start=" + ancient),                      // all-time
+      get("?start=" + ancient + "&end=" + today),    // before today
+      get("?start=" + ancient + "&end=" + yest),     // before yesterday
+    ]).then(function (v) {
+      var total = v[0], beforeToday = v[1], beforeYest = v[2];
+      if (total == null || isNaN(total)) return;
+      var fmt = function (n) { return n == null || isNaN(n) || n < 0 ? "0" : String(n); };
+      var todayN = beforeToday == null ? null : total - beforeToday;
+      var yestN = beforeToday == null || beforeYest == null ? null : beforeToday - beforeYest;
+      el.textContent =
+        "Total " + total + " · Today " + fmt(todayN) + " · Yesterday " + fmt(yestN);
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
+})();
+</script>
+<script>
+/* Prev/next + related posts, built from the home listing.
+   Runs on every post page; new posts are picked up automatically. */
+(async () => {
+  const offsetMeta = document.querySelector('meta[name="quarto:offset"]');
+  if (!offsetMeta) return;
+  const indexUrl = new URL(offsetMeta.content + "index.html", window.location.href);
+
+  let doc;
+  try {
+    const res = await fetch(indexUrl.href);
+    if (!res.ok) return;
+    doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  } catch (e) {
+    return;
+  }
+
+  const norm = (p) => p.replace(/index\.html$/, "");
+  const here = norm(window.location.pathname);
+
+  // listing is already sorted date-desc
+  const items = [...doc.querySelectorAll(".quarto-listing-default .quarto-post")]
+    .map((el) => {
+      const a = el.querySelector(".listing-title a");
+      if (!a) return null;
+      const url = new URL(a.getAttribute("href"), indexUrl);
+      let cats = [];
+      try {
+        cats = decodeURIComponent(atob(el.dataset.categories || "")).split(",").filter(Boolean);
+      } catch (e) {}
+      const img = el.querySelector(".thumbnail-image");
+      const dateEl = el.querySelector(".listing-date");
+      return {
+        href: url.href,
+        path: norm(url.pathname),
+        title: a.textContent.trim(),
+        date: dateEl ? dateEl.textContent.trim() : "",
+        image: img ? new URL(img.getAttribute("src"), indexUrl).href : null,
+        cats: cats,
+      };
+    })
+    .filter(Boolean);
+
+  const idx = items.findIndex((it) => it.path === here);
+  if (idx === -1 || items.length < 2) return;
+  const current = items[idx];
+  const newer = idx > 0 ? items[idx - 1] : null;
+  const older = idx < items.length - 1 ? items[idx + 1] : null;
+
+  // related: most shared categories first; ties keep date order
+  const related = items
+    .filter((_, i) => i !== idx)
+    .map((it) => ({ it, s: it.cats.filter((c) => current.cats.includes(c)).length }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 3)
+    .map((x) => x.it);
+
+  const esc = (s) =>
+    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const navItem = (post, cls, label) =>
+    post
+      ? `<a class="post-nav-item ${cls}" href="${post.href}">
+           <span class="post-nav-label">${label}</span>
+           <span class="post-nav-title">${esc(post.title)}</span>
+         </a>`
+      : `<span></span>`;
+
+  const wrap = document.createElement("div");
+  wrap.className = "post-footer-nav";
+  wrap.innerHTML = `
+    <nav class="post-nav">
+      ${navItem(older, "post-nav-prev", "&larr; Older")}
+      ${navItem(newer, "post-nav-next", "Newer &rarr;")}
+    </nav>
+    ${
+      related.length
+        ? `<section class="related-posts">
+             <div class="related-posts-title">Related posts</div>
+             <div class="related-posts-grid">
+               ${related
+                 .map(
+                   (r) => `
+                 <a class="related-card" href="${r.href}">
+                   ${r.image ? `<img class="related-card-image" src="${r.image}" alt="">` : ""}
+                   <span class="related-card-title">${esc(r.title)}</span>
+                   <span class="related-card-date">${esc(r.date)}</span>
+                 </a>`
+                 )
+                 .join("")}
+             </div>
+           </section>`
+        : ""
+    }
+  `;
+
+  const main = document.getElementById("quarto-document-content");
+  if (main) main.appendChild(wrap);
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/jiwooshin-kr\.github\.io\/blog\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<input type="hidden" id="giscus-base-theme" value="light">
+<input type="hidden" id="giscus-alt-theme" value="dark">
+<script>
+  function loadGiscus() {
+    // Function to get the theme based on body class
+    const getTheme = () => {
+      let baseTheme = document.getElementById('giscus-base-theme').value;
+      let altTheme = document.getElementById('giscus-alt-theme').value;
+      if (authorPrefersDark) {
+          [baseTheme, altTheme] = [altTheme, baseTheme];
+      }
+      return document.body.classList.contains('quarto-dark') ? altTheme : baseTheme;
+    };
+    const script = document.createElement("script");
+    script.src = "https://giscus.app/client.js";
+    script.async = true;
+    script.dataset.repo = "jiwooshin-kr/blog";
+    script.dataset.repoId = "R_kgDOTPVNpg";
+    script.dataset.category = "Announcements";
+    script.dataset.categoryId = "DIC_kwDOTPVNps4DAq0B";
+    script.dataset.mapping = "pathname";
+    script.dataset.reactionsEnabled = "1";
+    script.dataset.emitMetadata = "0";
+    script.dataset.inputPosition = "top";
+    script.dataset.theme = getTheme();
+    script.dataset.lang = "en";
+    script.crossOrigin = "anonymous";
+    // Append the script to the desired div instead of at the end of the body
+    document.getElementById("quarto-content").appendChild(script);
+  }
+  loadGiscus();
+</script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Jiwoo Shin</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

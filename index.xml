@@ -15,7 +15,1001 @@
 <link>https://jiwooshin-kr.github.io/blog/</link>
 </image>
 <generator>quarto-1.9.38</generator>
-<lastBuildDate>Tue, 29 Sep 2026 15:00:00 GMT</lastBuildDate>
+<lastBuildDate>Tue, 08 Dec 2026 00:02:00 GMT</lastBuildDate>
+<item>
+  <title>Discrete Flow Matching (Part 3)</title>
+  <dc:creator>Jiwoo Shin</dc:creator>
+  <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+
+<p><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/">Part 1</a> built a probability path for tokens and <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> found a velocity that generates it. But a path does not fix its velocity. This post asks:</p>
+<blockquote class="blockquote">
+<p>Many velocities generate the same path. Which one should we use?</p>
+</blockquote>
+<p><a href="https://arxiv.org/abs/2412.03487">Shaul et al.&nbsp;(2025)</a> choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for <em>any</em> path.</p>
+<p>A short reminder of the notation. For a single token, <img src="https://latex.codecogs.com/png.latex?p_t(x)"> is the probability of the value <img src="https://latex.codecogs.com/png.latex?x"> at time <img src="https://latex.codecogs.com/png.latex?t">, and <img src="https://latex.codecogs.com/png.latex?u_t(x,z)"> is the rate of the jump from <img src="https://latex.codecogs.com/png.latex?z"> to <img src="https://latex.codecogs.com/png.latex?x">. The <strong>flux</strong> <img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)=u_t(x,z)%5C,p_t(z)"> is the jump rate times the mass at <img src="https://latex.codecogs.com/png.latex?z">.</p>
+<section id="many-velocities-give-the-same-path" class="level2">
+<h2 class="anchored" data-anchor-id="many-velocities-give-the-same-path">Many velocities give the same path</h2>
+<p>Take a path over three states A, B, C. Written with the flux, the continuity equation of Part 1 is</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_%7Bz%5Cne%20x%7D%5Cbig%5Bj_t(z%5Cto%20x)-j_t(x%5Cto%20z)%5Cbig%5D"></p>
+<p>So a path fixes only the <em>net</em> inflow of each state.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png" class="img-fluid figure-img" style="width:75.0%" alt="States A, B and C with probabilities 0.4, 0.4 and 0.2. Blue arrows carry 0.04 from A to B, 0.16 from A to C and 0.14 from B to C. Red dashed arrows add 0.1 around the loop A to B to C to A."></p>
+<figcaption>Three states with their probabilities. The blue flows are what the changing probabilities require. The red flow of <img src="https://latex.codecogs.com/png.latex?0.1"> around the loop changes the velocities but no probability.</figcaption>
+</figure>
+</div>
+<p>In the figure, <img src="https://latex.codecogs.com/png.latex?p_t=(0.4,0.4,0.2)"> and <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t=(-0.2,-0.1,+0.3)">, and the blue flows give these net changes. Adding the red flow of <img src="https://latex.codecogs.com/png.latex?0.1"> around the loop changes no net inflow, so the path is the same. The velocity changes, however. The rate from A to B goes from <img src="https://latex.codecogs.com/png.latex?0.04/0.4=0.1"> to <img src="https://latex.codecogs.com/png.latex?0.14/0.4=0.35">. The loop only sends mass in circles, so a good criterion should penalize it.</p>
+</section>
+<section id="kinetic-energy" class="level2">
+<h2 class="anchored" data-anchor-id="kinetic-energy">Kinetic energy</h2>
+<p>The criterion is to move as little mass as possible, measured by a kinetic energy. Given a path <img src="https://latex.codecogs.com/png.latex?p_t"> and weights <img src="https://latex.codecogs.com/png.latex?w_t(x,z)%3E0">, the <strong>kinetic-optimal flux</strong> <img src="https://latex.codecogs.com/png.latex?j_t%5E%5Cstar"> solves</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cmin_%7Bj%5Cge0%7D%5Cint_0%5E1%5Csum_%7Bx%5Cne%20z%7D%5Cfrac%7Bw_t(x,z)%7D%7Bp_t(z)%7D%5C,j_t(z%5Cto%20x)%5E2%5C,dt%5Cqquad%5Ctext%7Bsubject%20to%20the%20continuity%20equation%7D"></p>
+<p>and the kinetic-optimal velocity is <img src="https://latex.codecogs.com/png.latex?u_t%5E%5Cstar(x,z)=j_t%5E%5Cstar(z%5Cto%20x)/p_t(z)">. There are two choices in this problem.</p>
+<ul>
+<li><strong>Why divide by <img src="https://latex.codecogs.com/png.latex?p_t(z)">.</strong> Since <img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)=u_t(x,z)%5C,p_t(z)">, we have <img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)%5E2/p_t(z)=p_t(z)%5C,u_t(x,z)%5E2">. This is mass times squared speed, like the kinetic energy <img src="https://latex.codecogs.com/png.latex?%5Ctfrac12mv%5E2">. With <img src="https://latex.codecogs.com/png.latex?j%5E2"> alone each term would be <img src="https://latex.codecogs.com/png.latex?p_t(z)%5E2%5C,u_t(x,z)%5E2">, so a huge rate out of an almost empty state would cost almost nothing.</li>
+<li><strong>Why <img src="https://latex.codecogs.com/png.latex?w_t(x,z)=1/p_t(x)">.</strong> The cost of a flow becomes <img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)%5E2/%5Cbig(p_t(x)%5C,p_t(z)%5Cbig)">, which is symmetric in <img src="https://latex.codecogs.com/png.latex?x"> and <img src="https://latex.codecogs.com/png.latex?z">. With this symmetric cost the optimum has a closed form. Other weights give a different optimum, usually with no formula. The weight is therefore a design choice.</li>
+</ul>
+</section>
+<section id="the-closed-form" class="level2">
+<h2 class="anchored" data-anchor-id="the-closed-form">The closed form</h2>
+<p>Let <img src="https://latex.codecogs.com/png.latex?p_t(x)%3E0"> for all <img src="https://latex.codecogs.com/png.latex?x"> and <img src="https://latex.codecogs.com/png.latex?w_t(x,z)=1/p_t(x)">. Dropping <img src="https://latex.codecogs.com/png.latex?t">, the kinetic-optimal flux is</p>
+<p><img src="https://latex.codecogs.com/png.latex?j%5E%5Cstar(z%5Cto%20x)=%5Cbig%5Bp(z)%5C,%5Cdot%20p(x)-%5Cdot%20p(z)%5C,p(x)%5Cbig%5D_+=p(x)%5C,p(z)%5CBig%5B%5Cfrac%7B%5Cdot%20p(x)%7D%7Bp(x)%7D-%5Cfrac%7B%5Cdot%20p(z)%7D%7Bp(z)%7D%5CBig%5D_+"></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?%5Bs%5D_+=%5Cmax(s,0)">, and the kinetic-optimal velocity for <img src="https://latex.codecogs.com/png.latex?x%5Cne%20z"> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?u%5E%5Cstar(x,z)=%5Cfrac%7Bj%5E%5Cstar(z%5Cto%20x)%7D%7Bp(z)%7D=p(x)%5Cbig%5B%5Cpartial_t%5Clog%20p(x)-%5Cpartial_t%5Clog%20p(z)%5Cbig%5D_+"></p>
+<div class="callout callout-style-default callout-note callout-titled" title="Where the closed form comes from">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Where the closed form comes from
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Fix <img src="https://latex.codecogs.com/png.latex?t"> and drop it from the notation. The solution takes three steps.</p>
+<ol type="1">
+<li><p><strong>Stationarity.</strong> With the symmetric cost, Shaul et al.&nbsp;(2025, Appendix B) show that the optimal flux has the form <img src="https://latex.codecogs.com/png.latex?j(z%5Cto%20x)=p(x)%5C,p(z)%5C,%5Cbig%5B%5Clambda(x)-%5Clambda(z)%5Cbig%5D_+"> for some function <img src="https://latex.codecogs.com/png.latex?%5Clambda"> on the states. So mass flows only from a state with smaller <img src="https://latex.codecogs.com/png.latex?%5Clambda"> to one with larger <img src="https://latex.codecogs.com/png.latex?%5Clambda">.</p></li>
+<li><p><strong>Continuity.</strong> The flux must still change the probabilities as the path requires. Substituting it into the continuity equation gives a <em>linear</em> equation for <img src="https://latex.codecogs.com/png.latex?%5Clambda">: <img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Cdot%20p(x)&amp;=%5Csum_%7Bz%5Cne%20x%7D%5Cbig%5Bj(z%5Cto%20x)-j(x%5Cto%20z)%5Cbig%5D%5C%5C%0A&amp;=%5Csum_%7Bz%5Cne%20x%7Dp(x)%5C,p(z)%5CBig(%5Cbig%5B%5Clambda(x)-%5Clambda(z)%5Cbig%5D_+-%5Cbig%5B%5Clambda(z)-%5Clambda(x)%5Cbig%5D_+%5CBig)%5C%5C%0A&amp;=%5Csum_%7Bz%5Cne%20x%7Dp(x)%5C,p(z)%5C,%5Cbig%5B%5Clambda(x)-%5Clambda(z)%5Cbig%5D%5C%5C%0A&amp;=p(x)%5CBig(%5Clambda(x)-%5Csum_zp(z)%5C,%5Clambda(z)%5CBig)%0A%5Cend%7Baligned%7D"> The third line uses <img src="https://latex.codecogs.com/png.latex?%5Bs%5D_+-%5B-s%5D_+=s">, and the last uses <img src="https://latex.codecogs.com/png.latex?%5Csum_zp(z)=1">.</p></li>
+<li><p><strong>Solution.</strong> The equation is solved by <img src="https://latex.codecogs.com/png.latex?%5Clambda(x)=%5Cdot%20p(x)/p(x)+%5Ctext%7Bconst%7D">, and the constant cancels in the flux.</p></li>
+</ol>
+</div>
+</div>
+</div>
+<p><strong>It generates the path.</strong> Using <img src="https://latex.codecogs.com/png.latex?%5Bs%5D_+-%5B-s%5D_+=s"> again,</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Csum_z%5Cbig%5Bj%5E%5Cstar(z%5Cto%20x)-j%5E%5Cstar(x%5Cto%20z)%5Cbig%5D=%5Csum_z%5Cbig%5Bp(z)%5C,%5Cdot%20p(x)-%5Cdot%20p(z)%5C,p(x)%5Cbig%5D=%5Cdot%20p(x)"></p>
+<p>because <img src="https://latex.codecogs.com/png.latex?%5Csum_zp(z)=1"> and <img src="https://latex.codecogs.com/png.latex?%5Csum_z%5Cdot%20p(z)=0">.</p>
+<p><strong>What it says.</strong> The ratio <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p(x)/p(x)=%5Cpartial_t%5Clog%20p(x)"> is the <em>relative growth rate</em> of state <img src="https://latex.codecogs.com/png.latex?x">. Mass flows only from a state with lower relative growth to one with higher relative growth, at a rate proportional to the difference. A flow and its reverse are never both positive, so the optimal flux has no loops.</p>
+</section>
+<section id="checking-the-loop-with-numpy" class="level2">
+<h2 class="anchored" data-anchor-id="checking-the-loop-with-numpy">Checking the loop with NumPy</h2>
+<p>The code below computes the closed form for the three states of the figure. It then adds a flow <img src="https://latex.codecogs.com/png.latex?c"> around the loop A <img src="https://latex.codecogs.com/png.latex?%5Cto"> B <img src="https://latex.codecogs.com/png.latex?%5Cto"> C <img src="https://latex.codecogs.com/png.latex?%5Cto"> A and recomputes the net inflow and the kinetic energy.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">import</span> numpy <span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">as</span> np</span>
+<span id="cb1-2"></span>
+<span id="cb1-3">p <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.array([<span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.4</span>, <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.4</span>, <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.2</span>])        <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># probabilities p(A), p(B), p(C)</span></span>
+<span id="cb1-4">pdot <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.array([<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.2</span>, <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.1</span>, <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.3</span>])   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># their rates of change</span></span>
+<span id="cb1-5"></span>
+<span id="cb1-6"><span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># j[z, x] = flux from z to x = [p(z) pdot(x) - pdot(z) p(x)]_+</span></span>
+<span id="cb1-7">j <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.maximum(np.outer(p, pdot) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> np.outer(pdot, p), <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.0</span>)</span>
+<span id="cb1-8"></span>
+<span id="cb1-9"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> net_inflow(j):</span>
+<span id="cb1-10">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> j.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sum</span>(axis<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> j.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sum</span>(axis<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>)   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># inflow minus outflow</span></span>
+<span id="cb1-11"></span>
+<span id="cb1-12"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> kinetic_energy(j):</span>
+<span id="cb1-13">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> (j<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">**</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> np.outer(p, p)).<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sum</span>()   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># cost j^2 / (p(z) p(x))</span></span>
+<span id="cb1-14"></span>
+<span id="cb1-15">loop <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.zeros((<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">3</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">3</span>))</span>
+<span id="cb1-16">loop[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> loop[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> loop[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1.0</span>  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># one unit around A -&gt; B -&gt; C -&gt; A</span></span>
+<span id="cb1-17">rows, cols <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> [<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>], [<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>]     <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># flows A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A</span></span>
+<span id="cb1-18"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> c <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> [<span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.0</span>, <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.1</span>, <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0.2</span>]:</span>
+<span id="cb1-19">    jc <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> j <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> c <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> loop</span>
+<span id="cb1-20">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">print</span>(<span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">f"c = </span><span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">{</span>c<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">}</span><span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"</span>)</span>
+<span id="cb1-21">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">print</span>(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"  net inflow (A, B, C)        :"</span>, net_inflow(jc).<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">round</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">3</span>))</span>
+<span id="cb1-22">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">print</span>(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"  flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A :"</span>, jc[rows, cols].<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">round</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">3</span>))</span>
+<span id="cb1-23">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">print</span>(<span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"  kinetic energy              :"</span>, kinetic_energy(jc).<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">round</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">3</span>))</span></code></pre></div></div>
+<pre class="text"><code>c = 0.0
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.04 0.16 0.14 0.  ]
+  kinetic energy              : 0.575
+c = 0.1
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.14 0.16 0.24 0.1 ]
+  kinetic energy              : 1.287
+c = 0.2
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.24 0.16 0.34 0.2 ]
+  kinetic energy              : 2.625</code></pre>
+<p>At <img src="https://latex.codecogs.com/png.latex?c=0"> the closed form gives exactly the blue flows of the figure. B is losing mass but still receives some from A, because A shrinks faster relative to its probability. Each state gains <img src="https://latex.codecogs.com/png.latex?c"> and loses <img src="https://latex.codecogs.com/png.latex?c"> from the loop, so the net inflow is the same for every <img src="https://latex.codecogs.com/png.latex?c">, and every one of these fluxes generates the same path. The kinetic energy grows from <img src="https://latex.codecogs.com/png.latex?0.575"> at <img src="https://latex.codecogs.com/png.latex?c=0"> to <img src="https://latex.codecogs.com/png.latex?1.287"> at <img src="https://latex.codecogs.com/png.latex?c=0.1"> and <img src="https://latex.codecogs.com/png.latex?2.625"> at <img src="https://latex.codecogs.com/png.latex?c=0.2">, so the closed form has the lowest kinetic energy of these fluxes.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/kinetic-energy.png" class="img-fluid figure-img" style="width:60.0%" alt="A curve of kinetic energy that increases with the loop flow c, with marked points 0.575 at c = 0, 1.287 at c = 0.1 and 2.625 at c = 0.2"></p>
+<figcaption>Kinetic energy against the loop flow <img src="https://latex.codecogs.com/png.latex?c">. The red loop of the first figure is <img src="https://latex.codecogs.com/png.latex?c=0.1">.</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-mixture-path-is-already-optimal" class="level2">
+<h2 class="anchored" data-anchor-id="the-mixture-path-is-already-optimal">The mixture path is already optimal</h2>
+<p>What does this give for the mixture path of Part 1? Fix a position and its pair <img src="https://latex.codecogs.com/png.latex?(x_0,x_1)"> with <img src="https://latex.codecogs.com/png.latex?x_0%5Cne%20x_1">. The conditional mixture path has mass on only two states:</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(x_0)=1-%5Ckappa_t,%5Cquad%5Cdot%20p_t(x_0)=-%5Cdot%5Ckappa_t,%5Cqquad%20p_t(x_1)=%5Ckappa_t,%5Cquad%5Cdot%20p_t(x_1)=%5Cdot%5Ckappa_t"></p>
+<p>Substituting into the closed form,</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0Aj%5E%5Cstar(x_0%5Cto%20x_1)&amp;=%5Cbig%5B(1-%5Ckappa_t)%5C,%5Cdot%5Ckappa_t-(-%5Cdot%5Ckappa_t)%5C,%5Ckappa_t%5Cbig%5D_+=%5Cdot%5Ckappa_t%5C%5C%0Aj%5E%5Cstar(x_1%5Cto%20x_0)&amp;=%5Cbig%5B%5Ckappa_t%5C,(-%5Cdot%5Ckappa_t)-%5Cdot%5Ckappa_t%5C,(1-%5Ckappa_t)%5Cbig%5D_+=%5B-%5Cdot%5Ckappa_t%5D_+=0%0A%5Cend%7Baligned%7D"></p>
+<p>and all other states have <img src="https://latex.codecogs.com/png.latex?p=%5Cdot%20p=0">, so they receive nothing. The velocity is</p>
+<p><img src="https://latex.codecogs.com/png.latex?u_t%5E%5Cstar(x_1,x_0)=%5Cfrac%7Bj%5E%5Cstar(x_0%5Cto%20x_1)%7D%7Bp_t(x_0)%7D=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D"></p>
+<p>which is the rate of the conditional velocity of Part 2.</p>
+<blockquote class="blockquote">
+<p><strong>The conditional DFM velocity is already kinetic-optimal. What the closed form adds is a velocity for any path with <img src="https://latex.codecogs.com/png.latex?p_t%3E0">. The new freedom is in the path itself.</strong></p>
+</blockquote>
+</section>
+<section id="paths-from-a-distance" class="level2">
+<h2 class="anchored" data-anchor-id="paths-from-a-distance">Paths from a distance</h2>
+<p>Here is a path that uses this freedom. Take a pixel with ten gray levels, <img src="https://latex.codecogs.com/png.latex?0"> to <img src="https://latex.codecogs.com/png.latex?9">, and data value <img src="https://latex.codecogs.com/png.latex?x_1=7">. Under the mixture path the level 6 is as wrong as 0, because a position keeps its source value until it jumps straight to <img src="https://latex.codecogs.com/png.latex?x_1">. A <strong>metric-induced path</strong> instead moves mass through values close to <img src="https://latex.codecogs.com/png.latex?x_1">. Given a distance <img src="https://latex.codecogs.com/png.latex?d(x,x_1)%5Cge0"> that is zero only at <img src="https://latex.codecogs.com/png.latex?x=x_1">,</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(x%5Cmid%20x_1)=%5Cmathrm%7Bsoftmax%7D_x%5Cbig(-%5Cbeta_t%5C,d(x,x_1)%5Cbig)=%5Cfrac%7Be%5E%7B-%5Cbeta_td(x,x_1)%7D%7D%7BZ_t%7D"></p>
+<p>The scheduler <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t"> grows from <img src="https://latex.codecogs.com/png.latex?%5Cbeta_0=0"> to <img src="https://latex.codecogs.com/png.latex?%5Cbeta_1=%5Cinfty">. At <img src="https://latex.codecogs.com/png.latex?%5Cbeta_0=0"> every weight is <img src="https://latex.codecogs.com/png.latex?e%5E0=1">, so the source is uniform. As <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t%5Cto%5Cinfty">, all mass moves to <img src="https://latex.codecogs.com/png.latex?x_1">. At every time, a value closer to <img src="https://latex.codecogs.com/png.latex?x_1"> has a higher probability than a value farther from it.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/metric-path.png" class="img-fluid figure-img" alt="Three bar charts over the gray levels 0 to 9. At beta = 0 all levels have probability 0.1. At beta = 0.5 the mass is concentrated around level 7. At beta = 2 level 7 has probability 0.76."></p>
+<figcaption>A metric-induced path on ten gray levels with data value <img src="https://latex.codecogs.com/png.latex?x_1=7"> and <img src="https://latex.codecogs.com/png.latex?d(x,x_1)=%5Clvert%20x-7%5Crvert">, at three values of <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t">.</figcaption>
+</figure>
+</div>
+<p>The far levels empty first. The neighbors 6 and 8 fill up and then hand their mass to 7. Mass passes through nearby values, as in continuous diffusion.</p>
+<p><strong>Its velocity.</strong> Since <img src="https://latex.codecogs.com/png.latex?%5Clog%20p_t(x%5Cmid%20x_1)=-%5Cbeta_t%5C,d(x,x_1)-%5Clog%20Z_t">, the closed form gives</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0Au_t%5E%5Cstar(x,z%5Cmid%20x_1)&amp;=p_t(x%5Cmid%20x_1)%5Cbig%5B%5Cpartial_t%5Clog%20p_t(x%5Cmid%20x_1)-%5Cpartial_t%5Clog%20p_t(z%5Cmid%20x_1)%5Cbig%5D_+%5C%5C%0A&amp;=p_t(x%5Cmid%20x_1)%5Cbig%5B-%5Cdot%5Cbeta_t%5C,d(x,x_1)+%5Cdot%5Cbeta_t%5C,d(z,x_1)%5Cbig%5D_+%5C%5C%0A&amp;=p_t(x%5Cmid%20x_1)%5C,%5Cdot%5Cbeta_t%5C,%5Cbig%5Bd(z,x_1)-d(x,x_1)%5Cbig%5D_+%0A%5Cend%7Baligned%7D"></p>
+<p>The term <img src="https://latex.codecogs.com/png.latex?%5Cpartial_t%5Clog%20Z_t"> cancels in the second line. A position jumps only to values closer to <img src="https://latex.codecogs.com/png.latex?x_1"> than its current value <img src="https://latex.codecogs.com/png.latex?z">. The rate is larger when the gain <img src="https://latex.codecogs.com/png.latex?d(z,x_1)-d(x,x_1)"> is larger and when <img src="https://latex.codecogs.com/png.latex?x"> is more likely.</p>
+<p><strong>Sampling.</strong> This velocity depends on <img src="https://latex.codecogs.com/png.latex?x_1">, which is unknown during generation. As in Part 2, the network learns only the denoiser. To move from <img src="https://latex.codecogs.com/png.latex?t"> to <img src="https://latex.codecogs.com/png.latex?t+h">, each position <img src="https://latex.codecogs.com/png.latex?i"> is updated in two steps:</p>
+<ol type="1">
+<li>Guess the data token: <img src="https://latex.codecogs.com/png.latex?X_1%5Ei%5Csim%20p%5E%5Ctheta_%7B1%5Cmid%20t%7D(%5Ccdot%5Cmid%20X_t)">.</li>
+<li>Take one Euler step toward it: <img src="https://latex.codecogs.com/png.latex?X%5Ei_%7Bt+h%7D%5Csim%5Cdelta_%7BX_t%5Ei%7D(%5Ccdot)+h%5C,u_t%5E%5Cstar(%5Ccdot,X_t%5Ei%5Cmid%20X_1%5Ei)">.</li>
+</ol>
+<p>Since <img src="https://latex.codecogs.com/png.latex?X_1"> is guessed again at every step, an early wrong guess can be corrected later.</p>
+<p>On CIFAR-10, with each pixel value as a token and <img src="https://latex.codecogs.com/png.latex?d(x,y)=%5Clvert%20x-y%5Crvert">, Shaul et al.&nbsp;(2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>). Text has no natural distance between tokens, so their text experiments keep the mixture path.</p>
+</section>
+<section id="takeaways" class="level2">
+<h2 class="anchored" data-anchor-id="takeaways">Takeaways</h2>
+<ol type="1">
+<li><p><strong>Discrete flow matching moves probability, not points.</strong> A token cannot move a little, but the probability of where it is can. A velocity generates a path when it satisfies the rate conditions and the continuity equation.</p></li>
+<li><p><strong>The mixture path picks one endpoint per position.</strong> Its conditional velocity sends a token straight to its data token at rate <img src="https://latex.codecogs.com/png.latex?%5Cdot%5Ckappa_t/(1-%5Ckappa_t)">.</p></li>
+<li><p><strong>The network only learns a denoiser.</strong> Averaging the conditional velocity over the unknown data replaces <img src="https://latex.codecogs.com/png.latex?%5Cdelta_%7Bx_1%7D"> by the denoiser <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D">. Training is a plain cross-entropy loss.</p></li>
+<li><p><strong>A finite step has a cost.</strong> Positions updated in the same step are independent. In the two-token example this gives a wrong pair with probability exactly <img src="https://latex.codecogs.com/png.latex?1/(2n)">. A corrector keeps the distribution and can revise a wrong token.</p></li>
+<li><p><strong>A path does not fix its velocity.</strong> Minimizing the kinetic energy with weights <img src="https://latex.codecogs.com/png.latex?1/p_t(x)"> gives a closed-form velocity for any path with <img src="https://latex.codecogs.com/png.latex?p_t%3E0">. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.</p></li>
+</ol>
+<p>The series leaves out parts of the lecture: the couplings of source and data, the text experiments, <img src="https://latex.codecogs.com/png.latex?%5Ctau">-leaping, and Edit Flows (<a href="https://arxiv.org/abs/2506.09018">Havasi et al., 2025</a>), which let the sequence length change.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
+<li>N. Shaul, I. Gat, M. Havasi, D. Severo, A. Sriram, P. Holderrieth, B. Karrer, Y. Lipman, R. T. Q. Chen, <em>Flow Matching with General Discrete Paths: A Kinetic-Optimal Perspective</em>, ICLR 2025.</li>
+<li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>M. Havasi, B. Karrer, I. Gat, R. T. Q. Chen, <em>Edit Flows: Variable Length Discrete Flow Matching with Sequence-Level Edit Operations</em>, NeurIPS 2025.</li>
+</ul>
+
+
+</section>
+
+ ]]></description>
+  <category>Research</category>
+  <category>Diffusion</category>
+  <category>Flow-Matching</category>
+  <guid>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/</guid>
+  <pubDate>Tue, 08 Dec 2026 00:02:00 GMT</pubDate>
+  <media:content url="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png" medium="image" type="image/png" height="105" width="144"/>
+</item>
+<item>
+  <title>Discrete Flow Matching (Part 2)</title>
+  <dc:creator>Jiwoo Shin</dc:creator>
+  <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+
+<p>In <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/">Part 1</a> discrete flow matching got its two ingredients: the mixture path, and the probability velocity with its continuity equation. Two questions were left:</p>
+<blockquote class="blockquote">
+<p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <img src="https://latex.codecogs.com/png.latex?x_1">, which is unknown when we generate?</p>
+</blockquote>
+<p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns.</p>
+<p>A short reminder of the notation. Time runs from the source at <img src="https://latex.codecogs.com/png.latex?t=0"> to the data at <img src="https://latex.codecogs.com/png.latex?t=1">. Under the mixture path, each position has switched from its source token to its data token with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t">. The velocity <img src="https://latex.codecogs.com/png.latex?u_t(x,z)"> is the rate of the jump from the current value <img src="https://latex.codecogs.com/png.latex?z"> to <img src="https://latex.codecogs.com/png.latex?x">, and it generates a path <img src="https://latex.codecogs.com/png.latex?p_t"> when <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_zu_t(x,z)%5C,p_t(z)">.</p>
+<section id="the-velocity-when-the-data-is-known" class="level2">
+<h2 class="anchored" data-anchor-id="the-velocity-when-the-data-is-known">The velocity when the data is known</h2>
+<p>Look at one position, and assume its data token <img src="https://latex.codecogs.com/png.latex?x_1"> is known. The <strong>conditional velocity</strong> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?u_t(x,z%5Cmid%20x_1)=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5Cbig%5B%5Cdelta_%7Bx_1%7D(x)-%5Cdelta_z(x)%5Cbig%5D"></p>
+<p>It satisfies the rate conditions and generates the mixture path given <img src="https://latex.codecogs.com/png.latex?x_1">.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><em>Rate conditions.</em> For <img src="https://latex.codecogs.com/png.latex?x%5Cne%20z"> the entry is <img src="https://latex.codecogs.com/png.latex?%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5Cdelta_%7Bx_1%7D(x)%5Cge0">, because <img src="https://latex.codecogs.com/png.latex?%5Cdot%5Ckappa_t%5Cge0"> and <img src="https://latex.codecogs.com/png.latex?1-%5Ckappa_t%3E0"> for <img src="https://latex.codecogs.com/png.latex?t%3C1">. Summing over <img src="https://latex.codecogs.com/png.latex?x"> gives <img src="https://latex.codecogs.com/png.latex?%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D(1-1)=0">.</p>
+<p><em>Continuity equation.</em> Averaging the mixture path over <img src="https://latex.codecogs.com/png.latex?x_0"> gives the path given the data,</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(x%5Cmid%20x_1)=(1-%5Ckappa_t)%5C,p_0(x%5Cmid%20x_1)+%5Ckappa_t%5C,%5Cdelta_%7Bx_1%7D(x)"></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?p_0(x%5Cmid%20x_1)"> is the distribution of the source token given the data. Differentiate in <img src="https://latex.codecogs.com/png.latex?t">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Cdot%20p_t(x%5Cmid%20x_1)&amp;=%5Cdot%5Ckappa_t%5Cbig%5B%5Cdelta_%7Bx_1%7D(x)-p_0(x%5Cmid%20x_1)%5Cbig%5D%5C%5C%0A&amp;=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5B%5Cdelta_%7Bx_1%7D(x)-(1-%5Ckappa_t)%5C,p_0(x%5Cmid%20x_1)-%5Ckappa_t%5C,%5Cdelta_%7Bx_1%7D(x)%5CBig%5D%5C%5C%0A&amp;=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5B%5Cdelta_%7Bx_1%7D(x)-p_t(x%5Cmid%20x_1)%5CBig%5D%5C%5C%0A&amp;=%5Csum_z%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5B%5Cdelta_%7Bx_1%7D(x)-%5Cdelta_z(x)%5CBig%5D%5C,p_t(z%5Cmid%20x_1)%5C%5C%0A&amp;=%5Csum_zu_t(x,z%5Cmid%20x_1)%5C,p_t(z%5Cmid%20x_1)%0A%5Cend%7Baligned%7D"></p>
+<p>So the path given the data satisfies the continuity equation with the conditional velocity.</p>
+</div>
+</div>
+</div>
+<p><strong>What it says.</strong> Under the mixture path, switching from <img src="https://latex.codecogs.com/png.latex?x_0"> to <img src="https://latex.codecogs.com/png.latex?x_1"> happens once and is never undone. If the token has not switched (<img src="https://latex.codecogs.com/png.latex?z%5Cne%20x_1">), it jumps <em>straight to the data token</em> at rate <img src="https://latex.codecogs.com/png.latex?%5Cdot%5Ckappa_t/(1-%5Ckappa_t)">, and nowhere else. This rate is the probability of switching now, given not switched yet. If the token has switched (<img src="https://latex.codecogs.com/png.latex?z=x_1">), the bracket is zero and it stays.</p>
+</section>
+<section id="averaging-over-the-data-gives-the-denoiser" class="level2">
+<h2 class="anchored" data-anchor-id="averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</h2>
+<p>When we generate, <img src="https://latex.codecogs.com/png.latex?x_1"> is unknown. So we average the conditional velocity over <img src="https://latex.codecogs.com/png.latex?x_1">, given the current sequence <img src="https://latex.codecogs.com/png.latex?X_t">. Only the term <img src="https://latex.codecogs.com/png.latex?%5Cdelta_%7Bx_1%7D(x)"> involves <img src="https://latex.codecogs.com/png.latex?x_1">, and its average is the probability that the data token at position <img src="https://latex.codecogs.com/png.latex?i"> is <img src="https://latex.codecogs.com/png.latex?x">. The result is the <strong>marginal velocity</strong></p>
+<p><img src="https://latex.codecogs.com/png.latex?u_t%5Ei(x,X_t)=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5Bp_%7B1%5Cmid%20t%7D(x%5Cmid%20X_t)-%5Cdelta_%7BX_t%5Ei%7D(x)%5CBig%5D,%5Cqquad%20p_%7B1%5Cmid%20t%7D(x%5Cmid%20X_t)=%5CPr(X_1%5Ei=x%5Cmid%20X_t)"></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D"> is the <strong>probability denoiser</strong>. This velocity satisfies the rate conditions and generates the marginal path at position <img src="https://latex.codecogs.com/png.latex?i">.</p>
+<blockquote class="blockquote">
+<p><strong>The scheduler is fixed in advance, so the denoiser <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D"> is the only part of the velocity that the network has to learn.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Fix a position <img src="https://latex.codecogs.com/png.latex?i">. Let <img src="https://latex.codecogs.com/png.latex?x_1"> be its data token and <img src="https://latex.codecogs.com/png.latex?z"> the current sequence, and write <img src="https://latex.codecogs.com/png.latex?%5Cdelta_z(x)"> for <img src="https://latex.codecogs.com/png.latex?%5Cdelta_%7Bz%5Ei%7D(x)">. Bayes’ rule gives the posterior of <img src="https://latex.codecogs.com/png.latex?x_1">,</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5CPr(X_1%5Ei=x_1%5Cmid%20X_t=z)=%5Cfrac%7Bp_t(z%5Cmid%20x_1)%5C,%5CPr(X_1%5Ei=x_1)%7D%7Bp_t(z)%7D"></p>
+<p>Then</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Cdot%20p_t%5Ei(x)&amp;=%5Csum_%7Bx_1%7D%5Cdot%20p_t%5Ei(x%5Cmid%20x_1)%5C,%5CPr(X_1%5Ei=x_1)%5C%5C%0A&amp;=%5Csum_%7Bx_1%7D%5Csum_zu_t(x,z%5Cmid%20x_1)%5C,p_t(z%5Cmid%20x_1)%5C,%5CPr(X_1%5Ei=x_1)%5C%5C%0A&amp;=%5Csum_z%5CBig%5B%5Csum_%7Bx_1%7Du_t(x,z%5Cmid%20x_1)%5C,%5CPr(X_1%5Ei=x_1%5Cmid%20X_t=z)%5CBig%5D%5C,p_t(z)%5C%5C%0A&amp;=%5Csum_z%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5B%5Csum_%7Bx_1%7D%5Cdelta_%7Bx_1%7D(x)%5C,%5CPr(X_1%5Ei=x_1%5Cmid%20X_t=z)-%5Cdelta_z(x)%5CBig%5D%5C,p_t(z)%5C%5C%0A&amp;=%5Csum_z%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5Cbig%5Bp_%7B1%5Cmid%20t%7D(x%5Cmid%20z)-%5Cdelta_z(x)%5Cbig%5D%5C,p_t(z)%5C%5C%0A&amp;=%5Csum_zu_t%5Ei(x,z)%5C,p_t(z)%0A%5Cend%7Baligned%7D"></p>
+<p>The second line is the continuity equation given <img src="https://latex.codecogs.com/png.latex?x_1">, and the third is Bayes’ rule. So the marginal path at position <img src="https://latex.codecogs.com/png.latex?i"> satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.</p>
+</div>
+</div>
+</div>
+<p><strong>The same formula as continuous flow matching.</strong> In continuous space, <img src="https://latex.codecogs.com/png.latex?X_t=(1-%5Ckappa_t)X_0+%5Ckappa_tX_1"> gives <img src="https://latex.codecogs.com/png.latex?%5Cdot%20X_t=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D(X_1-X_t)">, and averaging over <img src="https://latex.codecogs.com/png.latex?X_1"> given <img src="https://latex.codecogs.com/png.latex?X_t"> gives</p>
+<p><img src="https://latex.codecogs.com/png.latex?u_t(X_t)=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5Cbig(%5Chat%20x_%7B1%5Cmid%20t%7D(X_t)-X_t%5Cbig),%5Cqquad%5Chat%20x_%7B1%5Cmid%20t%7D(X_t)=%5Cmathbb%20E%5BX_1%5Cmid%20X_t%5D"></p>
+<p>The discrete velocity is this formula with the predicted point <img src="https://latex.codecogs.com/png.latex?%5Chat%20x_%7B1%5Cmid%20t%7D"> replaced by the predicted distribution <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D">, and the point <img src="https://latex.codecogs.com/png.latex?X_t"> replaced by the one-hot vector <img src="https://latex.codecogs.com/png.latex?%5Cdelta_%7BX_t%5Ei%7D">.</p>
+</section>
+<section id="training" class="level2">
+<h2 class="anchored" data-anchor-id="training">Training</h2>
+<p>The network learns the denoiser with a cross-entropy loss. From <img src="https://latex.codecogs.com/png.latex?X_t">, built by the mixture path, it predicts the data token at every position:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20L_%7B%5Cmathrm%7BCE%7D%7D(%5Ctheta)=%5Cmathbb%20E_%7Bt,%5C,x_1,%5C,X_t%7D%5CBig%5B-%5Csum_i%5Clog%20p%5E%5Ctheta_%7B1%5Cmid%20t%7D(x_1%5Ei%5Cmid%20X_t)%5CBig%5D"></p>
+<p>One training step, as a sketch with <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t">:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1">x1 <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> sample_data()                        <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># N token ids from the data</span></span>
+<span id="cb1-2">x0 <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> sample_source(N)                     <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># all [M], or N random tokens</span></span>
+<span id="cb1-3">t <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> rng.random()                          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># t ~ U(0, 1)</span></span>
+<span id="cb1-4"></span>
+<span id="cb1-5">from_data <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> rng.random(N) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&lt;</span> t             <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># each position: data w.p. kappa_t</span></span>
+<span id="cb1-6">xt <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.where(from_data, x1, x0)          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># the mixture path</span></span>
+<span id="cb1-7"></span>
+<span id="cb1-8">logits <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> model(xt, t)                     <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># one row of logits per position</span></span>
+<span id="cb1-9">loss <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> cross_entropy(logits, x1).<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">sum</span>()    <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># predict the data token everywhere</span></span></code></pre></div></div>
+<p>The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy with a weight on each <img src="https://latex.codecogs.com/png.latex?t">. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM does not need a likelihood, so it uses the plain cross-entropy. At every <img src="https://latex.codecogs.com/png.latex?t"> the cross-entropy is minimized by the true denoiser, so both losses have the same minimizer.</p>
+</section>
+<section id="sampling" class="level2">
+<h2 class="anchored" data-anchor-id="sampling">Sampling</h2>
+<p>The sampler starts from a source sequence and takes <img src="https://latex.codecogs.com/png.latex?n"> Euler steps of size <img src="https://latex.codecogs.com/png.latex?h=1/n"> with the marginal velocity. One step at position <img src="https://latex.codecogs.com/png.latex?i"> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Cdelta_%7BX_t%5Ei%7D+h%5C,u_t%5Ei(%5Ccdot,X_t)&amp;=%5Cdelta_%7BX_t%5Ei%7D+h%5C,%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5CBig%5Bp_%7B1%5Cmid%20t%7D(%5Ccdot%5Cmid%20X_t)-%5Cdelta_%7BX_t%5Ei%7D%5CBig%5D%5C%5C%0A&amp;=(1-%5Cgamma)%5C,%5Cdelta_%7BX_t%5Ei%7D+%5Cgamma%5C,p_%7B1%5Cmid%20t%7D(%5Ccdot%5Cmid%20X_t),%5Cqquad%5Cgamma=%5Cfrac%7Bh%5C,%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%0A%5Cend%7Baligned%7D"></p>
+<p>So a position is redrawn from the denoiser with probability <img src="https://latex.codecogs.com/png.latex?%5Cgamma">, and otherwise it keeps its token. As a sketch, again with <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t">:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1">x <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> sample_source(N)</span>
+<span id="cb2-2"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> k <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">range</span>(n):</span>
+<span id="cb2-3">    t <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> k <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> n</span>
+<span id="cb2-4">    probs <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> softmax(model(x, t))          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># the denoiser, one row per position</span></span>
+<span id="cb2-5">    gamma <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> (<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> n) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> (<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> t)             <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># h * kappa_dot / (1 - kappa)</span></span>
+<span id="cb2-6">    jump <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> rng.random(N) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&lt;</span> gamma          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># which positions are redrawn</span></span>
+<span id="cb2-7">    x <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div></div>
+<p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
+</section>
+<section id="how-much-does-a-finite-step-cost" class="level2">
+<h2 class="anchored" data-anchor-id="how-much-does-a-finite-step-cost">How much does a finite step cost?</h2>
+<p>The Euler step updates all positions in parallel, from the same <img src="https://latex.codecogs.com/png.latex?X_t">. Within one step the positions are treated as independent. A small example shows what this costs.</p>
+<p>Take two positions and data “AA” or “BB”, each with probability <img src="https://latex.codecogs.com/png.latex?1/2">, so the two tokens always agree. Use the mask source and <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t">, and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <img src="https://latex.codecogs.com/png.latex?1/2"> each. Any error therefore comes from the sampler.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png" class="img-fluid figure-img" style="width:70.0%" alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data."></p>
+<figcaption>Two sampling runs with <img src="https://latex.codecogs.com/png.latex?n=3"> steps. Time runs downward, and blue marks a token revealed in that step.</figcaption>
+</figure>
+</div>
+<p>If the positions are revealed in different steps, the later one copies the earlier one. If they are revealed in the same step, both guess independently and disagree with probability <img src="https://latex.codecogs.com/png.latex?1/2">.</p>
+<p>How often does the second case happen? At step <img src="https://latex.codecogs.com/png.latex?k"> (time <img src="https://latex.codecogs.com/png.latex?t=k/n">) a masked position is revealed with probability</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cgamma_k=%5Cfrac%7B1/n%7D%7B1-k/n%7D=%5Cfrac%7B1%7D%7Bn-k%7D"></p>
+<p>A position is still masked at step <img src="https://latex.codecogs.com/png.latex?k"> with probability</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cprod_%7Bl=0%7D%5E%7Bk-1%7D(1-%5Cgamma_l)=%5Cprod_%7Bl=0%7D%5E%7Bk-1%7D%5Cfrac%7Bn-l-1%7D%7Bn-l%7D=%5Cfrac%7Bn-k%7D%7Bn%7D"></p>
+<p>The two positions move independently, so</p>
+<p><img src="https://latex.codecogs.com/png.latex?P(%5Ctext%7Bboth%20revealed%20in%20the%20same%20step%7D)=%5Csum_%7Bk=0%7D%5E%7Bn-1%7D%5CBig(%5Cfrac%7Bn-k%7D%7Bn%7D%5Ccdot%5Cfrac%7B1%7D%7Bn-k%7D%5CBig)%5E2=%5Csum_%7Bk=0%7D%5E%7Bn-1%7D%5Cfrac%7B1%7D%7Bn%5E2%7D=%5Cfrac1n"></p>
+<p>Half of these runs disagree:</p>
+<p><img src="https://latex.codecogs.com/png.latex?P(%5Ctext%7BAB%20or%20BA%7D)=%5Cfrac12%5Ccdot%5Cfrac1n=%5Cfrac%7B1%7D%7B2n%7D"></p>
+<blockquote class="blockquote">
+<p><strong>With an exact denoiser, the sampler still produces a pair that is never in the data with probability <img src="https://latex.codecogs.com/png.latex?1/(2n)">. The error shrinks in proportion to the step size.</strong></p>
+</blockquote>
+<p>The code checks this by simulation.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">import</span> numpy <span class="im" style="color: #00769E;
+background-color: null;
+font-style: inherit;">as</span> np</span>
+<span id="cb3-2"></span>
+<span id="cb3-3">M, A, B <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>                  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># mask, and the two real tokens</span></span>
+<span id="cb3-4">rng <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.random.default_rng(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>)</span>
+<span id="cb3-5"></span>
+<span id="cb3-6"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> mismatch(n_steps, n_samples<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">200_000</span>):</span>
+<span id="cb3-7">    x <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.full((n_samples, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>), M)   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># every sample starts as "MM" (t = 0)</span></span>
+<span id="cb3-8">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> k <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">range</span>(n_steps):         <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># step k goes from t = k/n to t = (k+1)/n</span></span>
+<span id="cb3-9">        gamma <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="fl" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1.0</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> (n_steps <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> k)  <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># gamma = h * kappa_dot / (1 - kappa)</span></span>
+<span id="cb3-10">        new <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> x.copy()</span>
+<span id="cb3-11">        <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> i <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">range</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>):</span>
+<span id="cb3-12">            other <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> x[:, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> i]      <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># the other position, read from x_t</span></span>
+<span id="cb3-13"></span>
+<span id="cb3-14">            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># exact denoiser: copy the other token if it is revealed,</span></span>
+<span id="cb3-15">            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># otherwise A or B with probability 1/2 each</span></span>
+<span id="cb3-16">            guess <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> np.where(other <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">!=</span> M, other, rng.choice([A, B], n_samples))</span>
+<span id="cb3-17"></span>
+<span id="cb3-18">            <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># w.p. gamma a masked position is redrawn from the denoiser</span></span>
+<span id="cb3-19">            jump <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> (x[:, i] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">==</span> M) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&amp;</span> (rng.random(n_samples) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">&lt;</span> gamma)</span>
+<span id="cb3-20">            new[jump, i] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> guess[jump]</span>
+<span id="cb3-21"></span>
+<span id="cb3-22">        x <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> new                      <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># both positions used the same x_t</span></span>
+<span id="cb3-23">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> np.mean(x[:, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>] <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">!=</span> x[:, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>])   <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># fraction of "AB" or "BA"</span></span>
+<span id="cb3-24"></span>
+<span id="cb3-25"><span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">for</span> n <span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">in</span> [<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">4</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">8</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">16</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">32</span>]:</span>
+<span id="cb3-26">    <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">print</span>(<span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">f"n = </span><span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">{</span>n<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">:2d}</span><span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;"> | mismatch (simulated) : </span><span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">{</span>mismatch(n)<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">:.4f}</span><span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"</span></span>
+<span id="cb3-27">          <span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">f" | 1/(2n) : </span><span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">{</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">/</span> (<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span> <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> n)<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">:.4f}</span><span class="ss" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"</span>)</span></code></pre></div></div>
+<pre class="text"><code>n =  1 | mismatch (simulated) : 0.5017 | 1/(2n) : 0.5000
+n =  2 | mismatch (simulated) : 0.2513 | 1/(2n) : 0.2500
+n =  4 | mismatch (simulated) : 0.1248 | 1/(2n) : 0.1250
+n =  8 | mismatch (simulated) : 0.0624 | 1/(2n) : 0.0625
+n = 16 | mismatch (simulated) : 0.0309 | 1/(2n) : 0.0312
+n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/mismatch.png" class="img-fluid figure-img" style="width:60.0%" alt="Log-log plot: simulated points for n from 1 to 32 lie on the line 1/(2n)"></p>
+<figcaption>The probability that the two tokens disagree, against the number of Euler steps.</figcaption>
+</figure>
+</div>
+</section>
+<section id="repairing-errors-with-a-corrector" class="level2">
+<h2 class="anchored" data-anchor-id="repairing-errors-with-a-corrector">Repairing errors with a corrector</h2>
+<p>With a mask source, the sampler cannot repair such an error: a revealed token is never changed again. The lecture presents one remedy, the <em>corrector</em> of <a href="https://arxiv.org/abs/2205.14987">Campbell et al.&nbsp;(2022)</a>.</p>
+<p>For this section only, I use the notation of that paper. Time runs in the noising direction, <img src="https://latex.codecogs.com/png.latex?q_t"> is the distribution at time <img src="https://latex.codecogs.com/png.latex?t">, and a rate carries the current state first: <img src="https://latex.codecogs.com/png.latex?R_t(x,y)"> is the noising rate of the jump <img src="https://latex.codecogs.com/png.latex?x%5Cto%20y">, and <img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(x,y)"> is the rate of the same jump in the generating process. After a sampling step, the corrector takes extra steps at the same <img src="https://latex.codecogs.com/png.latex?t"> with the sum of the two rates:</p>
+<p><img src="https://latex.codecogs.com/png.latex?R_t%5Ec=R_t+%5Chat%20R_t"></p>
+<blockquote class="blockquote">
+<p><strong><img src="https://latex.codecogs.com/png.latex?q_t"> is a stationary distribution of the corrector rate: <img src="https://latex.codecogs.com/png.latex?%5Csum_xq_t(x)%5C,R_t%5Ec(x,y)=0"> for every <img src="https://latex.codecogs.com/png.latex?y">.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>The noising process satisfies the continuity equation <img src="https://latex.codecogs.com/png.latex?%5Cpartial_tq_t(y)=%5Csum_xq_t(x)%5C,R_t(x,y)">. The generating rate is <img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(x,y)=R_t(y,x)%5C,q_t(y)/q_t(x)"> for <img src="https://latex.codecogs.com/png.latex?x%5Cne%20y">, with <img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(y,y)=-%5Csum_%7Bx%5Cne%20y%7D%5Chat%20R_t(y,x)"> (Campbell et al., 2022, Proposition 1). Then</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Csum_xq_t(x)%5C,%5Chat%20R_t(x,y)&amp;=%5Csum_%7Bx%5Cne%20y%7Dq_t(y)%5C,R_t(y,x)-%5Csum_%7Bx%5Cne%20y%7Dq_t(x)%5C,R_t(x,y)%5C%5C%0A&amp;=-q_t(y)%5C,R_t(y,y)-%5Csum_%7Bx%5Cne%20y%7Dq_t(x)%5C,R_t(x,y)%5C%5C%0A&amp;=-%5Cpartial_tq_t(y)%0A%5Cend%7Baligned%7D"></p>
+<p>The second line holds because row <img src="https://latex.codecogs.com/png.latex?y"> of <img src="https://latex.codecogs.com/png.latex?R_t"> sums to 0. Adding the continuity equation gives <img src="https://latex.codecogs.com/png.latex?%5Csum_xq_t(x)%5C,R_t%5Ec(x,y)=%5Cpartial_tq_t(y)-%5Cpartial_tq_t(y)=0">.</p>
+</div>
+</div>
+</div>
+<p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time <img src="https://latex.codecogs.com/png.latex?t"> unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.</p>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>The marginal velocity is <em>a</em> velocity that generates the mixture path. It is not the only one, because many velocities generate the same path. <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/">Part 3</a> asks which one is the best, and finds a closed form that works for any path.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
+<li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+</ul>
+
+
+</section>
+
+ ]]></description>
+  <category>Research</category>
+  <category>Diffusion</category>
+  <category>Flow-Matching</category>
+  <guid>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/</guid>
+  <pubDate>Tue, 08 Dec 2026 00:01:00 GMT</pubDate>
+  <media:content url="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png" medium="image" type="image/png" height="104" width="144"/>
+</item>
+<item>
+  <title>Discrete Flow Matching (Part 1)</title>
+  <dc:creator>Jiwoo Shin</dc:creator>
+  <link>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+
+<p>Flow matching made continuous generative models simpler. We choose any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can the same be done for text? A token cannot be averaged with another token, and it cannot move by a small amount. It can only stay or jump.</p>
+<p>Discrete Flow Matching (DFM, <a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.</p>
+<p>These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof.&nbsp;Jong Chul Ye. The structure follows the lecture. The numerical examples, the figures and the code are my own.</p>
+<ul>
+<li><strong>Part 1</strong> (this post) builds the path and the velocity.</li>
+<li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> finds the velocity of the path, shows that the network only has to learn a denoiser, and measures the error of the sampler.</li>
+<li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/">Part 3</a> asks which velocity is the best one for a given path.</li>
+</ul>
+<section id="flow-matching-in-one-paragraph" class="level2">
+<h2 class="anchored" data-anchor-id="flow-matching-in-one-paragraph">Flow matching in one paragraph</h2>
+<p>A continuous flow model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) draws a source sample <img src="https://latex.codecogs.com/png.latex?X_0"> and a data sample <img src="https://latex.codecogs.com/png.latex?X_1"> and <em>defines</em> the states in between by interpolation:</p>
+<p><img src="https://latex.codecogs.com/png.latex?X_t=(1-t)%5C,X_0+t%5C,X_1,%5Cqquad%20u_t(x%5Cmid%20x_0,x_1)=x_1-x_0"></p>
+<p>The distributions <img src="https://latex.codecogs.com/png.latex?p_t"> of <img src="https://latex.codecogs.com/png.latex?X_t"> form the <strong>probability path</strong>, and the field <img src="https://latex.codecogs.com/png.latex?u_t"> that moves samples along it is the <strong>velocity</strong>. The model learns the velocity and samples by integrating <img src="https://latex.codecogs.com/png.latex?%5Cdot%20X_t=u_t(X_t)"> from <img src="https://latex.codecogs.com/png.latex?t=0"> to <img src="https://latex.codecogs.com/png.latex?t=1">.</p>
+<p>So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so <img src="https://latex.codecogs.com/png.latex?%5Cdot%20X_t"> is not defined either.</p>
+</section>
+<section id="notation" class="level2">
+<h2 class="anchored" data-anchor-id="notation">Notation</h2>
+<p>I follow the notation of the DFM paper.</p>
+<ul>
+<li><strong>Time runs from noise to data.</strong> <img src="https://latex.codecogs.com/png.latex?t=0"> is the <em>source</em> (noise) and <img src="https://latex.codecogs.com/png.latex?t=1"> is the <em>data</em>. This is the opposite of the usual diffusion convention.</li>
+<li><strong>A superscript is a position.</strong> A sequence is <img src="https://latex.codecogs.com/png.latex?x=(x%5E1,%5Cdots,x%5EN)">, and <img src="https://latex.codecogs.com/png.latex?x%5Ei"> is the token at position <img src="https://latex.codecogs.com/png.latex?i">.</li>
+<li><strong>Source and data.</strong> <img src="https://latex.codecogs.com/png.latex?X_0%5Csim%20p"> is a source sequence and <img src="https://latex.codecogs.com/png.latex?X_1%5Csim%20q"> is a data sequence. Their joint distribution <img src="https://latex.codecogs.com/png.latex?%5Cpi(x_0,x_1)"> is called the <em>coupling</em>.</li>
+<li><img src="https://latex.codecogs.com/png.latex?%5Cdelta_y(x)"> is 1 if <img src="https://latex.codecogs.com/png.latex?x=y"> and 0 otherwise.</li>
+</ul>
+</section>
+<section id="the-mixture-path" class="level2">
+<h2 class="anchored" data-anchor-id="the-mixture-path">The mixture path</h2>
+<p>The first ingredient is the path. At time <img src="https://latex.codecogs.com/png.latex?t">, each position takes its data value with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t"> and keeps its source value otherwise. The <strong>scheduler</strong> <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t"> is non-decreasing with <img src="https://latex.codecogs.com/png.latex?%5Ckappa_0=0"> and <img src="https://latex.codecogs.com/png.latex?%5Ckappa_1=1">. Given a source sequence <img src="https://latex.codecogs.com/png.latex?x_0"> and a data sequence <img src="https://latex.codecogs.com/png.latex?x_1">, the path at position <img src="https://latex.codecogs.com/png.latex?i"> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(x%5Ei%5Cmid%20x_0,x_1)=(1-%5Ckappa_t)%5C,%5Cdelta_%7Bx_0%5Ei%7D(x%5Ei)+%5Ckappa_t%5C,%5Cdelta_%7Bx_1%5Ei%7D(x%5Ei)"></p>
+<p>and the positions are independent given <img src="https://latex.codecogs.com/png.latex?(x_0,x_1)">. This is the <strong>mixture path</strong>.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Rule for the intermediate state</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Continuous FM</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?X_t=(1-%5Ckappa_t)X_0+%5Ckappa_tX_1">: average the endpoints</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Discrete FM</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?X_t%5Ei=X_1%5Ei"> with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t">, else <img src="https://latex.codecogs.com/png.latex?X_0%5Ei">: pick one endpoint per position</td>
+</tr>
+</tbody>
+</table>
+<p>Averaging over the coupling gives the path of <img src="https://latex.codecogs.com/png.latex?X_t"> itself:</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(x)=%5Csum_%7Bx_0,x_1%7Dp_t(x%5Cmid%20x_0,x_1)%5C,%5Cpi(x_0,x_1)"></p>
+<p>Since <img src="https://latex.codecogs.com/png.latex?%5Ckappa_0=0"> and <img src="https://latex.codecogs.com/png.latex?%5Ckappa_1=1">, it starts at the source, <img src="https://latex.codecogs.com/png.latex?p_0=p">, and ends at the data, <img src="https://latex.codecogs.com/png.latex?p_1=q">. This holds for any scheduler and any coupling, which are the two design choices of DFM.</p>
+<p>There are two common sources.</p>
+<ul>
+<li><strong>Mask source.</strong> <img src="https://latex.codecogs.com/png.latex?x_0=(%5Ctexttt%7B%5BM%5D%7D,%5Cdots,%5Ctexttt%7B%5BM%5D%7D)">. This gives masked diffusion.</li>
+<li><strong>Uniform source.</strong> <img src="https://latex.codecogs.com/png.latex?x_0"> is made of random tokens. This gives uniform-state diffusion.</li>
+</ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png" class="img-fluid figure-img" alt="Five rows from t = 0 to t = 1. On the left all tokens start as [M] and are revealed one by one. On the right they start as random words and are replaced one by one."></p>
+<figcaption>The mixture path with <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t"> on one sentence. On average a fraction <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t"> of the positions has switched to the data token.</figcaption>
+</figure>
+</div>
+<p>In the figure the random source tokens are red only for us. A model sees just the tokens, and with a uniform source it cannot tell which positions have already switched.</p>
+</section>
+<section id="probability-velocity" class="level2">
+<h2 class="anchored" data-anchor-id="probability-velocity">Probability velocity</h2>
+<p>The second ingredient is the object that <em>generates</em> a path. In continuous space a velocity moves the <strong>point</strong>. One Euler step of size <img src="https://latex.codecogs.com/png.latex?h"> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?X_%7Bt+h%7D=X_t+h%5C,u_t(X_t)"></p>
+<p>A token cannot move by a small amount. What can change by an amount proportional to <img src="https://latex.codecogs.com/png.latex?h"> is the <em>probability</em> of where the token is after the step. So DFM moves the <strong>probability</strong>. Its Euler step at position <img src="https://latex.codecogs.com/png.latex?i"> is</p>
+<p><img src="https://latex.codecogs.com/png.latex?X%5Ei_%7Bt+h%7D%5Csim%5Cdelta_%7BX_t%5Ei%7D(%5Ccdot)+h%5C,u_t%5Ei(%5Ccdot,X_t)"></p>
+<p>The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds <img src="https://latex.codecogs.com/png.latex?h"> times the <strong>probability velocity</strong> <img src="https://latex.codecogs.com/png.latex?u_t%5Ei(%5Ccdot,X_t)">. Its entry <img src="https://latex.codecogs.com/png.latex?u_t%5Ei(x%5Ei,z)"> is the rate at which position <img src="https://latex.codecogs.com/png.latex?i"> jumps from its current value <img src="https://latex.codecogs.com/png.latex?z%5Ei"> to <img src="https://latex.codecogs.com/png.latex?x%5Ei">, given the current sequence <img src="https://latex.codecogs.com/png.latex?z">. Note the order: the target comes first.</p>
+<p>When only one position is involved, I drop the superscript and write <img src="https://latex.codecogs.com/png.latex?u_t(x,z)"> for the rate of the jump from <img src="https://latex.codecogs.com/png.latex?z"> to <img src="https://latex.codecogs.com/png.latex?x">.</p>
+<p><strong>Rate conditions.</strong> For the step to be a probability distribution, the velocity must satisfy</p>
+<p><img src="https://latex.codecogs.com/png.latex?u_t(x,z)%5Cge0%5Cquad%5Ctext%7Bfor%20%7Dx%5Cne%20z,%5Cqquad%5Csum_xu_t(x,z)=0"></p>
+<ul>
+<li><strong>The entries sum to one.</strong> <img src="https://latex.codecogs.com/png.latex?%5Csum_x%5B%5Cdelta_z(x)+h%5C,u_t(x,z)%5D=1+h%5Ccdot0=1">, by the second condition.</li>
+<li><strong>The entries are non-negative.</strong> For <img src="https://latex.codecogs.com/png.latex?x%5Cne%20z"> the entry is <img src="https://latex.codecogs.com/png.latex?h%5C,u_t(x,z)%5Cge0">, by the first condition. The entry at <img src="https://latex.codecogs.com/png.latex?x=z">, the probability of staying, is <img src="https://latex.codecogs.com/png.latex?1+h%5C,u_t(z,z)">. Here <img src="https://latex.codecogs.com/png.latex?u_t(z,z)=-%5Csum_%7Bx%5Cne%20z%7Du_t(x,z)%5Cle0">, so this entry is non-negative only if <img src="https://latex.codecogs.com/png.latex?h%5C,%5Clvert%20u_t(z,z)%5Crvert%5Cle1">.</li>
+</ul>
+<p>So the rate conditions alone are not enough. The step size must also be small enough.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/euler-step.png" class="img-fluid figure-img" alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."></p>
+<figcaption>One Euler step from the token “tea” with <img src="https://latex.codecogs.com/png.latex?h=0.2">, for the rates <img src="https://latex.codecogs.com/png.latex?u(%5Ctext%7Bcoffee%7D,%5Ctext%7Btea%7D)=2"> and <img src="https://latex.codecogs.com/png.latex?u(%5Ctext%7Bmilk%7D,%5Ctext%7Btea%7D)=0.5">. The velocity moves probability, not the token itself.</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-continuity-equation" class="level2">
+<h2 class="anchored" data-anchor-id="the-continuity-equation">The continuity equation</h2>
+<p>In continuous space a velocity <em>generates</em> a path when the two satisfy the continuity equation <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t+%5Cmathrm%7Bdiv%7D(p_tu_t)=0">. The discrete version, for a single token, is</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_zu_t(x,z)%5C,p_t(z)"></p>
+<p>It is also called the Kolmogorov forward equation.</p>
+<blockquote class="blockquote">
+<p><strong>A velocity generates a path when it satisfies the rate conditions and the continuity equation.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Derivation from one Euler step">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Derivation from one Euler step
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Let <img src="https://latex.codecogs.com/png.latex?o(h)"> be a term with <img src="https://latex.codecogs.com/png.latex?o(h)/h%5Cto0"> as <img src="https://latex.codecogs.com/png.latex?h%5Cto0">. It collects what the one-step rule leaves out, such as jumping twice within one step.</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0Ap_%7Bt+h%7D(x)&amp;=%5Csum_z%5CPr(X_%7Bt+h%7D=x%5Cmid%20X_t=z)%5C,p_t(z)%5C%5C%0A&amp;=%5Csum_z%5Cbig%5B%5Cdelta_z(x)+h%5C,u_t(x,z)+o(h)%5Cbig%5D%5C,p_t(z)%5C%5C%0A&amp;=p_t(x)+h%5Csum_zu_t(x,z)%5C,p_t(z)+o(h)%0A%5Cend%7Baligned%7D"></p>
+<p>Subtracting <img src="https://latex.codecogs.com/png.latex?p_t(x)">, dividing by <img src="https://latex.codecogs.com/png.latex?h"> and letting <img src="https://latex.codecogs.com/png.latex?h%5Cto0"> gives the continuity equation.</p>
+</div>
+</div>
+</div>
+<p><strong>Inflow minus outflow.</strong> Split off the term <img src="https://latex.codecogs.com/png.latex?z=x"> and use the second rate condition in the form <img src="https://latex.codecogs.com/png.latex?u_t(x,x)=-%5Csum_%7Bz%5Cne%20x%7Du_t(z,x)">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_%7Bz%5Cne%20x%7D%5CBig%5B%5Cunderbrace%7Bu_t(x,z)%5C,p_t(z)%7D_%7B%5Ctext%7Bflow%20%7Dz%5Cto%20x%7D-%5Cunderbrace%7Bu_t(z,x)%5C,p_t(x)%7D_%7B%5Ctext%7Bflow%20%7Dx%5Cto%20z%7D%5CBig%5D"></p>
+<p>The product <img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)=u_t(x,z)%5C,p_t(z)"> is the probability <strong>flux</strong> from <img src="https://latex.codecogs.com/png.latex?z"> to <img src="https://latex.codecogs.com/png.latex?x">: the jump rate times the mass at <img src="https://latex.codecogs.com/png.latex?z">. The equation says that the mass at <img src="https://latex.codecogs.com/png.latex?x"> changes by its inflow minus its outflow, which is <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t=-%5Cmathrm%7Bdiv%7D(j_t)"> in discrete form. Part 3 uses this form.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Continuous</th>
+<th style="text-align: left;">Discrete</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Velocity</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?u_t(x)%5Cin%5Cmathbb%20R%5En"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?u_t(%5Ccdot,z)">, a vector over the vocabulary that sums to 0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Flux</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?p_t(x)%5C,u_t(x)"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?j_t(z%5Cto%20x)=u_t(x,z)%5C,p_t(z)"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Continuity</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t+%5Cmathrm%7Bdiv%7D(p_tu_t)=0"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_zu_t(x,z)%5C,p_t(z)"></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>We now have a path, the mixture path, and a test for whether a velocity generates a path. Two questions remain. Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data, which is unknown when we generate? <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> answers both.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
+<li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le, <em>Flow Matching for Generative Modeling</em>, ICLR 2023.</li>
+<li>X. Liu, C. Gong, Q. Liu, <em>Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</em>, ICLR 2023.</li>
+</ul>
+
+
+</section>
+
+ ]]></description>
+  <category>Research</category>
+  <category>Diffusion</category>
+  <category>Flow-Matching</category>
+  <guid>https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/</guid>
+  <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+  <media:content url="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png" medium="image" type="image/png" height="63" width="144"/>
+</item>
 <item>
   <title>대학원을 시작하며,</title>
   <dc:creator>Jiwoo Shin</dc:creator>
