@@ -1,18 +1,117 @@
+<style>
+/* Color themes: white (default), sepia, green, blue, purple.
+   All five are light papers: a faint tint for the page and one calm accent.
+   The palettes are the CSS variables that styles.css reads. They live here,
+   next to the picker script, so markup and styles always arrive together. */
+
+html[data-theme="sepia"] body {
+  --ink: #2b2418;
+  --ink-2: #4d4332;
+  --muted: #7a6e5a;
+  --line: #e3dac6;
+  --line-strong: #d1c5ab;
+  --tint: #efe8d8;
+  --surface: #f8f4ea;
+  --nav-bg: rgba(248, 244, 234, 0.94);
+  --accent: #9a6b3a;
+  --accent-ink: #7f5529;
+}
+
+html[data-theme="green"] body {
+  --ink: #1f2a22;
+  --ink-2: #3f4f43;
+  --muted: #66766a;
+  --line: #dbe3d5;
+  --line-strong: #c5d1bd;
+  --tint: #e9eee4;
+  --surface: #f4f6f1;
+  --nav-bg: rgba(244, 246, 241, 0.94);
+  --accent: #4a7c59;
+  --accent-ink: #3b6648;
+}
+
+html[data-theme="blue"] body {
+  --ink: #1a2636;
+  --ink-2: #3a4a60;
+  --muted: #61728a;
+  --line: #d6e0ee;
+  --line-strong: #bfcde0;
+  --tint: #e6edf6;
+  --surface: #f2f6fb;
+  --nav-bg: rgba(242, 246, 251, 0.94);
+  --accent: #3d6fa8;
+  --accent-ink: #2f5a8c;
+}
+
+html[data-theme="purple"] body {
+  --ink: #241f33;
+  --ink-2: #463f5a;
+  --muted: #6f6885;
+  --line: #ded9ea;
+  --line-strong: #cac2dc;
+  --tint: #ece8f4;
+  --surface: #f6f4fa;
+  --nav-bg: rgba(246, 244, 250, 0.94);
+  --accent: #7a5ea8;
+  --accent-ink: #634b8c;
+}
+
+/* the picker: five small dots in the navbar */
+.quarto-navbar-tools {
+  align-items: center;
+  display: flex;
+}
+
+.theme-picker {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+  margin: 0 0.35rem 0 0.75rem;
+}
+
+.theme-picker .theme-dot {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--dot, #fff);
+  border: 1px solid var(--line-strong, #cfdae6);
+  border-radius: 50%;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: block;
+  flex: none;
+  height: 15px;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  transition: transform 140ms ease;
+  width: 15px;
+}
+
+.theme-picker .theme-dot:hover {
+  transform: scale(1.15);
+}
+
+.theme-picker .theme-dot[aria-pressed="true"] {
+  outline: 2px solid var(--accent, #2f7fa7);
+  outline-offset: 2px;
+}
+
+.theme-dot-white { --dot: #ffffff; }
+.theme-dot-sepia { --dot: #dcc9a3; }
+.theme-dot-green { --dot: #a9c3a4; }
+.theme-dot-blue { --dot: #a8c0de; }
+.theme-dot-purple { --dot: #b9a9d6; }
+</style>
 <script>
-/* Color themes: white (default), green, purple, blue, black.
-   The palettes live in styles.css as CSS variables under html[data-theme].
-   White, green and purple sit on Quarto's light stylesheet; blue and black
-   sit on its dark one, so this script also keeps Quarto's light/dark switch
-   in step with the chosen theme. */
 (() => {
   const THEMES = [
     { id: "white", label: "White" },
+    { id: "sepia", label: "Sepia" },
     { id: "green", label: "Green" },
-    { id: "purple", label: "Purple" },
     { id: "blue", label: "Blue" },
-    { id: "black", label: "Black" },
+    { id: "purple", label: "Purple" },
   ];
-  const DARK = { blue: true, black: true };
   const KEY = "blog-theme";
   const valid = (t) => THEMES.some((x) => x.id === t);
 
@@ -25,25 +124,16 @@
     }
   };
 
-  // Runs in <head>, before the body is painted: set the palette and tell
-  // Quarto which stylesheet (light or dark) to load, so there is no flash.
-  const prime = (t) => {
+  // Runs in <head>, before the body is painted, so there is no flash.
+  const apply = (t) => {
     document.documentElement.dataset.theme = t;
     try {
       window.localStorage.setItem(KEY, t);
-      window.localStorage.setItem("quarto-color-scheme", DARK[t] ? "alternate" : "default");
     } catch (e) {}
   };
 
   let current = read();
-  prime(current);
-
-  const syncQuarto = () => {
-    const isDark = document.body.classList.contains("quarto-dark");
-    if (isDark !== !!DARK[current] && typeof window.quartoToggleColorScheme === "function") {
-      window.quartoToggleColorScheme();
-    }
-  };
+  apply(current);
 
   const mark = () => {
     document.querySelectorAll(".theme-dot").forEach((b) => {
@@ -51,15 +141,11 @@
     });
   };
 
-  const choose = (t) => {
-    current = t;
-    prime(t);
-    syncQuarto();
-    mark();
-  };
-
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".quarto-navbar-tools").forEach((tools) => {
+    // the navbar's tool area; fall back to the navbar itself
+    const hosts = document.querySelectorAll(".quarto-navbar-tools");
+    const targets = hosts.length ? hosts : document.querySelectorAll("#quarto-header .navbar-container");
+    targets.forEach((host) => {
       const picker = document.createElement("div");
       picker.className = "theme-picker";
       picker.setAttribute("role", "group");
@@ -71,12 +157,15 @@
         b.dataset.theme = t.id;
         b.title = t.label;
         b.setAttribute("aria-label", t.label + " theme");
-        b.addEventListener("click", () => choose(t.id));
+        b.addEventListener("click", () => {
+          current = t.id;
+          apply(current);
+          mark();
+        });
         picker.appendChild(b);
       });
-      tools.insertBefore(picker, tools.firstChild);
+      hosts.length ? host.insertBefore(picker, host.firstChild) : host.appendChild(picker);
     });
-    syncQuarto();
     mark();
   });
 })();
