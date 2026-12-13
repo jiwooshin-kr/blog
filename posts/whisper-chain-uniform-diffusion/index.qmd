@@ -1,0 +1,182 @@
+---
+title: "A Whisper Chain Is Uniform Diffusion"
+subtitle: "Mask vs. uniform noise through information theory, part 1"
+description: "A classic information theory example, a message whispered down a chain of people, turns out to be exactly the uniform forward process of discrete diffusion on two symbols. Eigendecomposition shows that the whole chain is one noise level."
+author: "Jiwoo Shin"
+date: "2026-12-19"
+categories: [Diffusion, Information-Theory]
+image: "chain.png"
+image-alt: "Six people passing a ten-bit message down a chain; wrong bits are red and a bar shows the information left"
+draft: true
+format:
+  html: default
+  pdf:
+    pdf-engine: xelatex
+    papersize: a4
+    geometry: margin=2.4cm
+    fontsize: 11pt
+    colorlinks: true
+    toc: false
+---
+
+There is a classic example in information theory. Send one bit through a noisy channel that flips it with probability $\epsilon$. How much does the received bit tell us about the bit that was sent? The answer is $1-H_2(\epsilon)$ bits, and for $\epsilon=0.11$ that is only about half a bit. Now whisper a message down a chain of people, each of whom flips a bit now and then. What comes out at the far end is garbled, and mutual information is the number that measures how garbled.
+
+When I met this example while studying information theory, it looked familiar. It is exactly the **forward process of a discrete diffusion model with uniform noise**, on a vocabulary of two symbols. Every person in the chain is one noising step.
+
+That means the standard tools of information theory (entropy, mutual information, the data processing inequality) can measure how much information a diffusion forward process destroys. In these two posts I use them to answer one question:
+
+> In discrete diffusion, the noise level is often parameterized by $\alpha$, the probability that a token has not been hit by noise. Does the same value of $\alpha$ correspond to the same amount of noise under different forward processes?
+
+The short answer is **no**. At the same $\alpha$, mask noise always keeps at least as much information about the original token as uniform noise does, and the difference is at most $H_2(\alpha)$ bits, which is never more than one bit per token.
+
+This first post sets up the tools and shows that the whisper chain is uniform diffusion. [Part 2](https://jiwooshin-kr.github.io/blog/posts/mask-vs-uniform-gap/) replaces uniform noise by mask noise, moves from 2 symbols to a vocabulary of $K$ symbols, and shows what the difference means for training.
+
+## The forward process of discrete diffusion
+
+Discrete diffusion is a generative model for sequences of tokens. It has a **forward process** that adds noise step by step and a **reverse process** that learns to undo it. The forward process is fixed in advance, with no training, and it is the subject of these posts.
+
+At step $t$, each token is hit by noise independently with probability $\beta_t$. There are two standard forward processes (D3PM, [Austin et al., 2021](https://arxiv.org/abs/2107.03006)), and they differ only in what a hit does.
+
+- **Uniform**: a hit token is replaced by a random token from the vocabulary of size $K$.
+
+$$x_t=\begin{cases}
+x_{t-1} & \text{with probability } 1-\beta_t\\[2pt]
+u_t\sim\mathrm{Uniform}\{1,\dots,K\} & \text{with probability } \beta_t
+\end{cases}$$
+
+- **Mask**: a hit token is replaced by one extra symbol $\texttt{[M]}$.
+
+$$x_t=\begin{cases}
+x_{t-1} & \text{with probability } 1-\beta_t\\[2pt]
+\texttt{[M]} & \text{with probability } \beta_t
+\end{cases}$$
+
+In code, one step of each process is a single line. Here `x` holds the token ids of a sentence and `hit[i]` is `True` when token `i` is hit.
+
+```python
+def uniform_step(x, hit, K, rng):
+    u = rng.integers(0, K, len(x))      # a random token for every position
+    return np.where(hit, u, x)          # hit -> random token, not hit -> unchanged
+
+def mask_step(x, hit, mask_id):
+    return np.where(hit, mask_id, x)    # hit -> [M], not hit -> unchanged
+```
+
+**From $x_0$ in one jump.** Let $\alpha_t=\prod_{s\le t}(1-\beta_s)$, the probability that a token has **not** been hit in the first $t$ steps. After $t$ steps the two processes keep the same form, with $\alpha_t$ in place of $1-\beta_t$:
+
+$$\text{Uniform:}\quad x_t=\begin{cases}
+x_0 & \text{with probability } \alpha_t\\[2pt]
+u\sim\mathrm{Uniform}\{1,\dots,K\} & \text{with probability } 1-\alpha_t
+\end{cases}$$
+
+$$\text{Mask:}\quad x_t=\begin{cases}
+x_0 & \text{with probability } \alpha_t\\[2pt]
+\texttt{[M]} & \text{with probability } 1-\alpha_t
+\end{cases}$$
+
+So $\alpha_t$ is the **noise level**: $\alpha_0=1$ is the data and $\alpha_T=0$ is pure noise. Note the direction: a smaller $\alpha$ means more noise.
+
+The animation below sends one sentence through both processes with the same hits, with time rescaled to $[0,1]$ so that $\alpha_t=1-t$.
+
+::: {.content-visible when-format="html"}
+![One sentence under mask noise and under uniform noise, with the same hits at every step.](forward.gif){fig-alt="Animation of a sentence being corrupted token by token: mask noise replaces tokens by [M], uniform noise replaces them by random words"}
+:::
+
+::: {.content-visible when-format="pdf"}
+![One sentence under mask noise and under uniform noise, with the same hits at every step: an intermediate frame.](forward-mid.png)
+
+![The last frame: pure noise.](forward-end.png)
+:::
+
+Under mask noise you can see which tokens were hit. Under uniform noise, red highlights the tokens that differ from the original, but that highlight is added only for us. A model sees just the resulting tokens, and a replaced token looks like any other word. A token can even be hit and redrawn as itself. This is the intuition for everything that follows: mask noise tells you *where* the damage is, and uniform noise does not.
+
+## The tools
+
+I need three quantities from information theory and one fact from linear algebra.
+
+- **Entropy** is the uncertainty of a random variable, in bits. For a coin that lands heads with probability $r$ I write $H_2(r)$.
+
+$$H(X)=-\sum_x p(x)\log_2p(x),\qquad H_2(r)=-r\log_2r-(1-r)\log_2(1-r)$$
+
+- **Mutual information** is how many bits observing $Y$ tells us about $X$. When $Y$ is a noisy copy of $X$, it is the information about $X$ that is left after the noise.
+
+$$I(X;Y)=\sum_{x,y}p(x,y)\log_2\frac{p(x,y)}{p(x)\,p(y)}=H(X)-H(X\mid Y)$$
+
+- **Data processing inequality.** Processing can destroy information about $X$, but it can never create it. If $Z$ is computed from $Y$ alone, so that $X\to Y\to Z$ is a Markov chain, then
+
+$$I(X;Z)\le I(X;Y)$$
+
+- **Eigendecomposition.** A symmetric matrix $M$ can be written with orthonormal eigenvectors $V$ and eigenvalues $\lambda_i$ as $M=V\Lambda V^\top$ with $V^\top V=I$. When $M$ is multiplied by itself $n$ times, every inner $V^\top V$ cancels:
+
+$$M^n=V\Lambda^nV^\top,\qquad \Lambda^n=\mathrm{diag}(\lambda_1^n,\dots,\lambda_K^n)$$
+
+Throughout, noise from $X$ to $Y$ is written as a matrix $W$ with $W_{xy}=P(Y=y\mid X=x)$, so the joint distribution is $p(x,y)=p(x)\,W_{xy}$.
+
+## One person is one uniform step
+
+**The whisper chain.** Each person passes the bit on, and flips it with probability $\epsilon$. As a matrix $M_{xy}=P(\text{pass on } y\mid \text{heard } x)$:
+
+$$M=\begin{pmatrix}1-\epsilon&\epsilon\\ \epsilon&1-\epsilon\end{pmatrix}$$
+
+**A uniform forward step with $K=2$.** With probability $1-\beta$ the bit is kept. With probability $\beta$ it is redrawn uniformly from $\{0,1\}$, and a redrawn bit is wrong half of the time:
+
+$$Q=(1-\beta)\begin{pmatrix}1&0\\0&1\end{pmatrix}+\beta\begin{pmatrix}\frac12&\frac12\\ \frac12&\frac12\end{pmatrix}
+=\begin{pmatrix}1-\frac{\beta}{2}&\frac{\beta}{2}\\ \frac{\beta}{2}&1-\frac{\beta}{2}\end{pmatrix}$$
+
+The two matrices are the same when $\epsilon=\beta/2$.
+
+> **A noisy channel with flip probability $\epsilon$ is one uniform forward step with $\beta=2\epsilon$.**
+
+For a fair input bit $X$, the information left after one step is
+
+$$\begin{aligned}
+I(X;Y)&=H(Y)-H(Y\mid X)\\
+&=1-H_2(\epsilon)\\
+&\approx 0.5\ \text{bits}\quad(\epsilon=0.11)
+\end{aligned}$$
+
+because $Y$ is again a fair coin, and given $x$ it is a coin with probability $\epsilon$.
+
+## The whole chain is the forward process
+
+The example is a **chain** of people, so the same step is applied again and again. Each person only hears the previous one, so the matrices multiply. After $n$ people, the transition matrix from the original bit to the bit passed on by the $n$-th person is $M^n$.
+
+The figure sends 10 independent bits at once, which is the same as repeating the one-bit experiment 10 times.
+
+![A chain of six people with $\epsilon=0.11$. Red bits differ from the original. The bar under each person is the mutual information that is left about one original bit.](chain.png){fig-alt="Six people passing a ten-bit message; wrong bits in red and a bar showing the mutual information left, from 1.00 bits down to 0.06 bits"}
+
+$M$ is symmetric, so it has an eigendecomposition, and here it can be written down by hand:
+
+$$M=V\Lambda V^\top,\qquad V=\frac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\qquad
+\Lambda=\begin{pmatrix}1&0\\0&\lambda\end{pmatrix},\qquad \lambda=1-2\epsilon=1-\beta$$
+
+Raising it to the $n$-th power only raises the eigenvalues to the $n$-th power:
+
+$$\begin{aligned}
+M^n&=V\Lambda^nV^\top\\
+&=\frac12\begin{pmatrix}1+\lambda^n&1-\lambda^n\\1-\lambda^n&1+\lambda^n\end{pmatrix}\\
+&=\alpha_n\begin{pmatrix}1&0\\0&1\end{pmatrix}+(1-\alpha_n)\begin{pmatrix}\frac12&\frac12\\ \frac12&\frac12\end{pmatrix},\qquad \alpha_n:=\lambda^n=(1-\beta)^n
+\end{aligned}$$
+
+This is the one-step matrix $Q$ with $1-\beta$ replaced by $\alpha_n$: keep the bit with probability $\alpha_n$, otherwise redraw it.
+
+> **The whole chain of $n$ people is the uniform forward process from $x_0$ to $x_n$ with noise level $\alpha_n=(1-2\epsilon)^n$.**
+
+It is the "one jump" formula from the beginning of this post, now derived by eigendecomposition. And since $M^n$ flips the bit with probability $\frac{1-\alpha_n}{2}$, the one-step result gives the information left after $n$ people:
+
+$$I(X;Y_n)=1-H_2\Big(\frac{1-\alpha_n}{2}\Big)$$
+
+A simulation with 200,000 bits agrees with this formula.
+
+![Mutual information left after $n$ people: the formula (line) and an estimate from 200,000 simulated bits (dots).](chain-information.png){fig-alt="Decaying curve of mutual information against the number of people, from 1 bit to almost 0 after ten people, with simulated points on the curve"}
+
+Only the first person halves the information. After that it decays more slowly than by half each time (0.500, 0.287, 0.169, ...), but it decays all the same.
+
+## What comes next
+
+So far there is only one kind of noise. In [Part 2](https://jiwooshin-kr.github.io/blog/posts/mask-vs-uniform-gap/) I keep the noise level $\alpha$ and change what a hit does: instead of being redrawn, a hit token becomes $\texttt{[M]}$. The same $\alpha$ then leaves a different amount of information, and the difference has a clean bound.
+
+## References
+
+- T. M. Cover, J. A. Thomas, *Elements of Information Theory*, Wiley, 1991.
+- J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, *Structured Denoising Diffusion Models in Discrete State-Spaces*, NeurIPS 2021.

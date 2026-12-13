@@ -1,0 +1,256 @@
+---
+title: "Mask Noise Keeps at Most One More Bit"
+subtitle: "Mask vs. uniform noise through information theory, part 2"
+description: "At the same noise level, mask noise always keeps at least as much information as uniform noise, and the gap is at most the binary entropy of the noise level: never more than one bit per token. The same gap separates the loss floors of the two denoisers."
+author: "Jiwoo Shin"
+date: "2026-12-19"
+categories: [Diffusion, Information-Theory]
+image: "two-symbols.png"
+image-alt: "Mutual information left by mask noise and by uniform noise at the same noise level, with the gap shaded"
+draft: true
+format:
+  html: default
+  pdf:
+    pdf-engine: xelatex
+    papersize: a4
+    geometry: margin=2.4cm
+    fontsize: 11pt
+    colorlinks: true
+    toc: false
+---
+
+In [Part 1](https://jiwooshin-kr.github.io/blog/posts/whisper-chain-uniform-diffusion/) a message whispered down a chain of people turned out to be the uniform forward process of discrete diffusion on two symbols. This post asks the question that started the series:
+
+> In discrete diffusion, the noise level is often parameterized by $\alpha$, the probability that a token has not been hit by noise. Does the same value of $\alpha$ correspond to the same amount of noise under different forward processes?
+
+A short reminder of the notation. $X$ is the original token and $Y$ is the noisy token. With probability $\alpha$ the token is not hit and $Y=X$. If it is hit, **uniform noise** redraws it uniformly from the vocabulary, and **mask noise** replaces it by the extra symbol $\texttt{[M]}$. "Information left" means the mutual information $I(X;Y)$, and $H_2$ is the entropy of a coin.
+
+## Mask noise with two symbols
+
+Keep the 2 symbols and the noise level $\alpha$ of Part 1, and change only what a hit does. The output now has one extra symbol, $Y\in\{0,1,\texttt{[M]}\}$:
+
+$$Q^{\text{mask}}=\begin{pmatrix}\alpha&0&1-\alpha\\0&\alpha&1-\alpha\end{pmatrix}$$
+
+A visible bit is the original bit, so it leaves no uncertainty. A masked bit says nothing, because masking ignores $X$. Therefore
+
+$$\begin{aligned}
+H(X\mid Y)&=P(Y\ne\texttt{[M]})\cdot 0+P(Y=\texttt{[M]})\cdot H(X)=(1-\alpha)\,H(X)\\
+I(X;Y)&=H(X)-H(X\mid Y)=\alpha\,H(X)
+\end{aligned}$$
+
+For a fair bit, $H(X)=1$, so mask noise leaves exactly $\alpha$ bits.
+
+## Uniform noise is mask noise plus post-processing
+
+Uniform noise can be done in two stages:
+
+1. Mask the hit bits. This is mask noise, with output $Y_{\text{mask}}$.
+2. Replace every $\texttt{[M]}$ by a fair coin. The output is $Y_{\text{unif}}$.
+
+As matrices, stage 2 is $R$, which keeps $0$ and $1$ and turns $\texttt{[M]}$ into a coin:
+
+$$Q^{\text{mask}}R
+=\begin{pmatrix}\alpha&0&1-\alpha\\0&\alpha&1-\alpha\end{pmatrix}
+\begin{pmatrix}1&0\\0&1\\ \frac12&\frac12\end{pmatrix}
+=\alpha\begin{pmatrix}1&0\\0&1\end{pmatrix}+(1-\alpha)\begin{pmatrix}\frac12&\frac12\\ \frac12&\frac12\end{pmatrix}
+=Q^{\text{unif}}$$
+
+This is exactly the uniform matrix of Part 1. Stage 2 never looks at $X$, so $X\to Y_{\text{mask}}\to Y_{\text{unif}}$ is a Markov chain, and the data processing inequality gives
+
+$$I(X;Y_{\text{unif}})\;\le\;I(X;Y_{\text{mask}})$$
+
+> **At the same $\alpha$, uniform noise can never keep more information than mask noise.**
+
+::: {.callout-note collapse="true" title="Proof of the data processing inequality (Cover & Thomas, 1991, Theorem 2.8.1)"}
+Assume $X\to Y\to Z$ is a Markov chain: given $Y$, $Z$ does not depend on $X$, so $I(X;Z\mid Y)=0$. The chain rule of mutual information, $I(X;Y,Z)=I(X;Z)+I(X;Y\mid Z)$, can be applied in two orders.
+
+$$\begin{aligned}
+I(X;Y,Z)&=I(X;Z)+I(X;Y\mid Z)\\
+&=I(X;Y)+\underbrace{I(X;Z\mid Y)}_{=0}\\
+\Rightarrow\ I(X;Z)&=I(X;Y)-\underbrace{I(X;Y\mid Z)}_{\ge0}\le I(X;Y)
+\end{aligned}$$
+:::
+
+The figure shows both curves for a fair bit, with estimates from simulated bits. At $\alpha=0.5$, mask noise keeps $0.500$ bits and uniform noise keeps $0.189$. The noise level is the same, but the information left is not.
+
+![Two symbols: mutual information left at every noise level. The shaded area is what only uniform noise loses.](two-symbols.png){fig-alt="Mutual information against noise level for mask noise, a straight line, and uniform noise, a convex curve below it, with simulated points on both"}
+
+## From 2 symbols to a vocabulary of $K$ symbols
+
+Now let a token be one of $K$ symbols, uniform over the vocabulary, so that $H(X)=\log_2K$. Neither argument above depended on $K=2$, so both results carry over.
+
+**Mask.** The derivation is unchanged:
+
+$$I(X;Y_{\text{mask}})=\alpha\,H(X)=\alpha\log_2K$$
+
+**Uniform.** Uniform noise is still mask noise combined with a post-processing step $R$ that replaces $\texttt{[M]}$ by a random token:
+
+$$\underbrace{\begin{pmatrix}\alpha I_K & (1-\alpha)\mathbf 1\end{pmatrix}}_{Q^{\text{mask}}}\;
+\underbrace{\begin{pmatrix}I_K\\[2pt] \tfrac1K\mathbf 1^\top\end{pmatrix}}_{R}
+=\alpha I_K+(1-\alpha)\,\tfrac1K\mathbf 1\mathbf 1^\top=Q^{\text{unif}}$$
+
+Here $I_K$ is the $K\times K$ identity and $\mathbf 1$ is the all-ones vector. So $X\to Y_{\text{mask}}\to Y_{\text{unif}}$ is still a Markov chain, and $I(X;Y_{\text{unif}})\le I(X;Y_{\text{mask}})$ still holds.
+
+For its exact value: given $x$, the output is $x$ itself with probability $p=\alpha+\frac{1-\alpha}{K}$ (kept, or redrawn as itself), and each other token with probability $q=\frac{1-\alpha}{K}$. The output $Y$ is uniform, so $H(Y)=\log_2K$, and
+
+$$I(X;Y_{\text{unif}})=H(Y)-H(Y\mid X)=\log_2K+p\log_2p+(K-1)\,q\log_2q$$
+
+The figure repeats the previous one for $K=8$. This time the dots come from running the forward process step by step on 200,000 tokens, and they land on the curves of the one-jump formulas.
+
+![Eight symbols: the same picture. The dots are estimates after $t$ simulated forward steps, placed at the noise level $\alpha_t$ they have reached.](k-symbols.png){fig-alt="Mutual information against noise level for 8 symbols: mask noise is a straight line from 0 to 3 bits, uniform noise is a curve below it, with simulated points on both"}
+
+## The gap is at most $H_2(\alpha)$
+
+How much more does mask noise keep? Call the difference the **gap**:
+
+$$\text{gap}=I(X;Y_{\text{mask}})-I(X;Y_{\text{unif}})$$
+
+Let $B$ indicate whether the token was hit by noise: $B=1$ if it was hit, which happens with probability $1-\alpha$, and $B=0$ otherwise. Its entropy is $H(B)=H_2(1-\alpha)=H_2(\alpha)$.
+
+**Step 1: mask noise tells us $B$.** Under mask noise, the token is $\texttt{[M]}$ exactly when it was hit. So $Y_{\text{mask}}$ gives the same information about $X$ as $Y_{\text{unif}}$ together with $B$:
+
+$$I(X;Y_{\text{mask}})=I(X;Y_{\text{unif}},B)$$
+
+This holds because each side can be built from the other without looking at $X$.
+
+- From $(Y_{\text{unif}},B)$, put $\texttt{[M]}$ wherever $B=1$.
+- From $Y_{\text{mask}}$, read $B$ off the $\texttt{[M]}$ and replace $\texttt{[M]}$ by a random token.
+
+The data processing inequality then applies in both directions, so neither side can carry more information about $X$ than the other.
+
+**Step 2: the gap is what $B$ adds.** By the chain rule of mutual information,
+
+$$I(X;Y_{\text{unif}},B)=I(X;Y_{\text{unif}})+I(X;B\mid Y_{\text{unif}})$$
+
+so the gap is
+
+$$\text{gap}=I(X;Y_{\text{unif}},B)-I(X;Y_{\text{unif}})=I(X;B\mid Y_{\text{unif}})$$
+
+**Step 3: $B$ holds at most $H_2(\alpha)$ bits.** Write the result of Step 2 with entropies. Entropy is never negative, and conditioning never increases it:
+
+$$\begin{aligned}
+\text{gap}&=H(B\mid Y_{\text{unif}})-H(B\mid X,Y_{\text{unif}})\\
+&\le H(B\mid Y_{\text{unif}})\\
+&\le H(B)=H_2(\alpha)
+\end{aligned}$$
+
+> **At the same $\alpha$, mask noise keeps at least as much information as uniform noise, and the gap is at most $H_2(\alpha)$ bits. The gap is the extra information about $X$ gained by learning whether the token was hit, given the uniform-noise output. That extra information is at most one bit, regardless of vocabulary size.**
+
+**Large vocabulary.** As $K$ grows, the gap approaches this bound, because the two terms of Step 3 behave as follows:
+
+- $H(B\mid Y_{\text{unif}})=H_2(\alpha)$. The output $Y_{\text{unif}}$ is uniform whether or not the token was hit, so on its own it says nothing about $B$.
+- $H(B\mid X,Y_{\text{unif}})\to0$. A hit token almost never comes back as itself, so comparing $X$ with $Y_{\text{unif}}$ almost reveals $B$.
+
+![The gap for four vocabulary sizes. As the vocabulary grows, the gap rises to the bound $H_2(\alpha)$.](gap.png){fig-alt="Gap curves over the noise level for K equal to 2, 10, 100 and 50257, all below the dashed curve of the binary entropy"}
+
+At $\alpha=0.5$ the gap is $0.311$ bits for $K=2$ and $0.9998$ bits for $K=50{,}257$, the vocabulary size of GPT-2, against the bound $H_2(0.5)=1$.
+
+## What the gap means for training
+
+Everything so far is about the forward process. But the forward process exists so that a model can be trained to undo it, and the analysis determines the lowest training loss that model can reach.
+
+A denoiser $q_\theta(x_0\mid x_t)$ is a model that recovers the original token $x_0$ from the noisy token $x_t$. Consider its cross-entropy loss at one fixed noise level $\alpha_t$:
+
+$$\mathcal L^{\text{CE}}_t(\theta)=\mathbb E_{x_0,\,x_t}\big[-\log_2 q_\theta(x_0\mid x_t)\big]$$
+
+where $x_0$ is drawn from the data and $x_t$ is obtained from $x_0$ by the forward process. This term is used in practice: D3PM adds it to its training bound as an auxiliary cross-entropy loss ([Austin et al., 2021](https://arxiv.org/abs/2107.03006)). No denoiser can go below a floor that is fixed by the forward process:
+
+$$\mathcal L^{\text{CE}}_t(\theta)\;\ge\;H(X_0\mid X_t)=H(X_0)-I(X_0;X_t)$$
+
+::: {.callout-note collapse="true" title="Why the loss cannot go below the conditional entropy"}
+Write $p(x_0\mid x_t)$ for the true posterior given by the data and the forward process. Add and subtract $\log_2 p(x_0\mid x_t)$ inside the expectation:
+
+$$\begin{aligned}
+\mathcal L^{\text{CE}}_t(\theta)&=\sum_{x_t}p(x_t)\sum_{x_0}p(x_0\mid x_t)\big[-\log_2 q_\theta(x_0\mid x_t)\big]\\
+&=H(X_0\mid X_t)+\sum_{x_t}p(x_t)\,\underbrace{\mathrm{KL}\big(p(\cdot\mid x_t)\,\|\,q_\theta(\cdot\mid x_t)\big)}_{\ge 0}
+\end{aligned}$$
+:::
+
+The optimal denoiser, which outputs the true posterior, reaches this floor. Its loss is not zero: it is the uncertainty about $x_0$ that remains after seeing $x_t$, and no model can remove it.
+
+The less information the forward process leaves, the higher the floor. With the same data and the same $\alpha$, $H(X_0)$ is the same under both noises, so it cancels:
+
+$$\text{floor}_{\text{unif}}-\text{floor}_{\text{mask}}=I(X;Y_{\text{mask}})-I(X;Y_{\text{unif}})=\text{gap}$$
+
+To see this in an experiment, I trained two denoisers at the same $\alpha=0.5$ with $K=16$, one under each noise. With a single token, a denoiser can simply be a table: for each possible noisy token it stores a score for every candidate original token, and a softmax turns the scores into $q_\theta(x_0\mid x_t)$.
+
+![Training loss of the two denoisers. The dashed lines are the floors $H(X_0\mid X_t)$ computed from the formulas above.](loss-floors.png){fig-alt="Two training loss curves that drop quickly and flatten on two different dashed lines, at 2.000 bits for mask noise and 2.829 bits for uniform noise"}
+
+Both denoisers approach their own floor. The floor bounds the expected loss; single mini-batches (the thin curves) fluctuate around it. The uniform floor is $0.829$ bits higher, exactly the gap. A higher loss under uniform noise does not mean a worse network: at the same $\alpha$, the noisy token carries less information about the original.
+
+## Over the whole process, nothing is lost
+
+The last section compared the two noises at one noise level. It does not mean that uniform noise is worse overall.
+
+The training bound of a diffusion model, the negative ELBO ([Austin et al., 2021](https://arxiv.org/abs/2107.03006), Eq. 1), is a sum of terms. For steps $t=2,\dots,T$, the term compares the model's reverse step $p_\theta(x_{t-1}\mid x_t)$ with the reverse step of the forward process when $x_0$ is known:
+
+$$L_t=\mathbb E_{x_0,\,x_t}\Big[\mathrm{KL}\big(q(x_{t-1}\mid x_t,x_0)\,\|\,p_\theta(x_{t-1}\mid x_t)\big)\Big]$$
+
+(The bound also has a reconstruction term for $t=1$, which follows the same formula at the optimum, and a prior term, which is zero when $\alpha_T=0$ and the model prior matches the terminal distribution.)
+
+If the reverse steps are built from a denoiser that reaches the floors at every noise level, they are the exact reverse steps $q(x_{t-1}\mid x_t)$. Every term then equals the information lost at that step:
+
+$$L_t^{*}=I(X_0;X_{t-1})-I(X_0;X_t)$$
+
+::: {.callout-note collapse="true" title="Why the optimal term is the information lost at that step"}
+With the exact reverse step in place of $p_\theta$, the expected KL is a difference of two conditional entropies:
+
+$$\begin{aligned}
+L_t^{*}&=H(X_{t-1}\mid X_t)-H(X_{t-1}\mid X_t,X_0)\\
+&=I(X_0;X_{t-1}\mid X_t)\\
+&=I(X_0;X_{t-1},X_t)-I(X_0;X_t)\\
+&=I(X_0;X_{t-1})-I(X_0;X_t)
+\end{aligned}$$
+
+The last line uses the Markov chain $X_0\to X_{t-1}\to X_t$: once $X_{t-1}$ is known, $X_t$ adds nothing about $X_0$.
+:::
+
+In the language of the previous section, $L_t^{*}$ is the *increase* of the loss floor $H(X_0\mid X_t)$ from step $t-1$ to step $t$, not the floor itself. Adding all steps, the middle terms cancel:
+
+$$\sum_{t=1}^{T}L_t^{*}=I(X_0;X_0)-I(X_0;X_T)=H(X_0)$$
+
+because $X_0$ tells everything about itself, and $X_T$ tells nothing when $\alpha_T=0$. So the optimal negative ELBO is $H(X_0)$ under both noises. They lose the same bits, only at different times.
+
+![Information lost at each of 12 steps, with $K=16$. Both noises lose $H(X_0)=4$ bits in total.](per-step.png){fig-alt="Bar chart with twelve pairs of bars: mask noise loses the same amount at every step, uniform noise loses more in the first steps and less in the last"}
+
+Mask noise loses the same amount at every step, because its information $\alpha\log_2K$ is linear in $\alpha$ and $\alpha_t$ falls linearly here. Uniform noise loses more in the first steps, next to the data, and less in the last steps.
+
+## What if the data is not uniform?
+
+So far the token was uniform over the vocabulary. Real word frequencies are skewed.
+
+**The bound stays.** The three steps above never used the uniform assumption. For any data distribution,
+
+$$\text{gap}=H(B\mid Y_{\text{unif}})-H(B\mid X,Y_{\text{unif}})\;\le\;H_2(\alpha)$$
+
+**How close the gap gets to the bound changes.** The two terms behave differently.
+
+- $H(B\mid Y_{\text{unif}})$ depends on the data. With uniform data, $Y_{\text{unif}}$ says nothing about $B$, so this term is the full $H_2(\alpha)$. With skewed data, the noise produces rare tokens far more often than the data does. Seeing a rare token then suggests that it was hit, and the term is smaller.
+- $H(B\mid X,Y_{\text{unif}})=p\,H_2(q/p)$ does not depend on the data. If $Y\ne X$, the token must have been hit, because a token that is not hit never changes. And $Y=X$ can happen in two ways: the token was not hit (probability $\alpha$), or it was hit and redrawn as itself (probability $q$). Together these have probability $p=\alpha+q$, so given $Y=X$ the token was hit with probability $q/p$.
+
+So with skewed data the first term shrinks while the second stays the same, and the gap becomes smaller.
+
+As an example, take a Zipf distribution, a common model of word frequencies: the frequency of the $r$-th most common token is proportional to $1/r$. It is a model, not measured from a real corpus.
+
+![The gap at $\alpha=0.5$ as the vocabulary grows, for uniform data and for Zipf data.](zipf.png){fig-alt="Gap against vocabulary size on a log axis: with uniform data the curve rises to the bound of 1 bit, with Zipf data it peaks near 0.7 bits and falls to about 0.5 bits"}
+
+With uniform data, the gap approaches the bound as $K$ grows. With Zipf data, the gap stays well below the bound over the vocabulary sizes shown: about $0.51$ bits at $K=50{,}257$.
+
+## Takeaways
+
+Does the same $\alpha$ mean the same amount of noise under mask noise and under uniform noise? **It does not.**
+
+1. **A whisper chain is uniform diffusion.** A message passed along a chain of people is the uniform forward process with $K=2$ symbols. After $n$ people, the noise level is $\alpha_n=(1-2\epsilon)^n$.
+
+2. **Uniform noise is mask noise followed by post-processing.** Replacing every $\texttt{[M]}$ by a random token turns one into the other. Post-processing cannot create information, so at the same $\alpha$ mask noise always keeps at least as much information about the original token.
+
+3. **The gap is at most $H_2(\alpha)$ bits.** It is the extra information about the original token gained by learning whether it was hit by noise, given the uniform-noise output. That is a single yes/no fact, so the gap is never more than 1 bit, for any vocabulary size $K$.
+
+4. **The same gap shows up in training.** The lowest cross-entropy loss a denoiser can reach is higher under uniform noise, by exactly this amount.
+
+None of this makes uniform noise the worse choice: over the whole process, the optimal negative ELBO is the same for both noises. The analysis also has clear limits. It considers a single token, mostly with uniform data, and it does not cover the context between tokens that a real denoiser can use.
+
+## References
+
+- T. M. Cover, J. A. Thomas, *Elements of Information Theory*, Wiley, 1991.
+- J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, *Structured Denoising Diffusion Models in Discrete State-Spaces*, NeurIPS 2021.
