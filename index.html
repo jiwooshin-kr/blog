@@ -47,9 +47,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-5d9b4afeaa93ab2447d0c22245fa662a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-158031087360bce0ff56dc785ce39e06.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-85329ba1582bd894883eda7c9f3de3b0.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-158031087360bce0ff56dc785ce39e06.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -341,8 +341,12 @@ window.Quarto = {
 <span class="menu-text">Home</span></a>
   </li>  
   <li class="nav-item">
-    <a class="nav-link" href="https://jiwooshin-kr.github.io/"> 
-<span class="menu-text">About Me</span></a>
+    <a class="nav-link" href="./index.html#category=Research"> 
+<span class="menu-text">Research</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./index.html#category=Daily"> 
+<span class="menu-text">Daily</span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
@@ -357,7 +361,7 @@ window.Quarto = {
 <!-- sidebar -->
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(4)</span></div><div class="category" data-category="QUktQXNzaXN0ZWQ=">AI-Assisted <span class="quarto-category-count">(3)</span></div><div class="category" data-category="RGFpbHk=">Daily <span class="quarto-category-count">(1)</span></div><div class="category" data-category="SW50ZXJwcmV0YWJpbGl0eQ==">Interpretability <span class="quarto-category-count">(2)</span></div><div class="category" data-category="TExN">LLM <span class="quarto-category-count">(3)</span></div><div class="category" data-category="UGFwZXItUmV2aWV3">Paper-Review <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UmVhc29uaW5n">Reasoning <span class="quarto-category-count">(1)</span></div><div class="category" data-category="UmVmdXNhbA==">Refusal <span class="quarto-category-count">(2)</span></div><div class="category" data-category="U2FmZXR5">Safety <span class="quarto-category-count">(3)</span></div><div class="category" data-category="U3VydmV5">Survey <span class="quarto-category-count">(2)</span></div></div></div>
+    <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(1)</span></div><div class="category" data-category="RGFpbHk=">Daily <span class="quarto-category-count">(1)</span></div></div></div>
 <!-- main -->
 <main class="content column-page-left" id="quarto-document-content">
 
@@ -403,14 +407,38 @@ window.Quarto = {
       sidebar.insertBefore(about, sidebar.firstChild);
     }
   };
+  // navbar tabs (Research / Daily) are category filters of this listing
+  const currentCategory = () => {
+    const m = window.location.hash.match(/category=([^&]*)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  };
+  const syncNav = () => {
+    const current = currentCategory();
+    document.querySelectorAll(".navbar-nav .nav-link").forEach((link) => {
+      const href = link.getAttribute("href") || "";
+      if (!/index\.html/.test(href)) return;
+      const m = href.match(/#category=([^&]*)/);
+      const category = m ? decodeURIComponent(m[1]) : "";
+      link.classList.toggle("active", category === current);
+    });
+  };
+  // the listing only reads the hash on load, so apply it again when a tab is clicked
+  window.addEventListener("hashchange", () => {
+    if (typeof activateCategory === "function") {
+      activateCategory(currentCategory());
+    }
+    syncNav();
+  });
   setTitle();
   document.addEventListener("DOMContentLoaded", () => {
     setPostCount();
     moveAbout();
+    syncNav();
   });
   window.addEventListener("load", () => {
     setTitle();
     setPostCount();
+    syncNav();
   });
 })();
 </script>
@@ -430,128 +458,7 @@ window.Quarto = {
 
 <div class="quarto-listing quarto-listing-container-default" id="listing-listing">
 <div class="list quarto-listing-default">
-<div class="quarto-post image-right" data-index="0" data-categories="UGFwZXItUmV2aWV3JTJDU2FmZXR5JTJDUmVmdXNhbCUyQ0ludGVycHJldGFiaWxpdHklMkNMTE0lMkNBSS1Bc3Npc3RlZA==" data-listing-date-sort="1790866800000" data-listing-file-modified-sort="1790924267898" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="10" data-listing-word-count-sort="1925">
-<div class="thumbnail"><a href="./posts/2026-10-02-refusal-single-direction/index.html" class="no-external">
-
-<div class="listing-item-img-placeholder card-img-top" >&nbsp;</div>
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/2026-10-02-refusal-single-direction/index.html" class="no-external">[Paper Review] Refusal in Language Models Is Mediated by a Single Direction</a>
-</h3>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('UGFwZXItUmV2aWV3'); return false;">Paper-Review</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('U2FmZXR5'); return false;">Safety</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('UmVmdXNhbA=='); return false;">Refusal</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('SW50ZXJwcmV0YWJpbGl0eQ=='); return false;">Interpretability</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('TExN'); return false;">LLM</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('QUktQXNzaXN0ZWQ='); return false;">AI-Assisted</div>
-
-</div>
-<div class="delink listing-description"><a href="./posts/2026-10-02-refusal-single-direction/index.html" class="no-external">
-<p>Across 13 chat models, refusal turns out to be a one-dimensional subspace: erase it and the model complies with harmful requests, add it and it refuses harmless ones. A weight edit, not a prompt, is enough to remove it.</p>
-</a></div>
-</div>
-<div class="metadata">
-<a href="./posts/2026-10-02-refusal-single-direction/index.html" class="no-external">
-<div class="listing-date">
-Oct 2, 2026
-</div>
-<div class="listing-author">
-Jiwoo Shin
-</div>
-<div class="listing-reading-time">10 min</div>
-</a>
-</div>
-</div>
-<div class="quarto-post image-right" data-index="1" data-categories="U2FmZXR5JTJDUmVhc29uaW5nJTJDTExNJTJDU3VydmV5JTJDQUktQXNzaXN0ZWQ=" data-listing-date-sort="1790780400000" data-listing-file-modified-sort="1790856175896" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="19" data-listing-word-count-sort="3758">
-<div class="thumbnail"><a href="./posts/2026-10-01-reasoning-safety-map/index.html" class="no-external">
-
-<img loading="lazy" src="./posts/2026-10-01-reasoning-safety-map/map.svg" class="thumbnail-image">
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/2026-10-01-reasoning-safety-map/index.html" class="no-external">[Safety] How Reasoning Models Are Kept Safe: A Map by Approach</a>
-</h3>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('U2FmZXR5'); return false;">Safety</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('UmVhc29uaW5n'); return false;">Reasoning</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('TExN'); return false;">LLM</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('U3VydmV5'); return false;">Survey</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('QUktQXNzaXN0ZWQ='); return false;">AI-Assisted</div>
-
-</div>
-<div class="delink listing-description"><a href="./posts/2026-10-01-reasoning-safety-map/index.html" class="no-external">
-<p>Every defense for reasoning models makes an implicit choice about what the chain of thought is for: computation, oversight, or output. A map of the approaches, the threats each one covers, and why measuring trace safety is the real bottleneck.</p>
-</a></div>
-</div>
-<div class="metadata">
-<a href="./posts/2026-10-01-reasoning-safety-map/index.html" class="no-external">
-<div class="listing-date">
-Oct 1, 2026
-</div>
-<div class="listing-author">
-Jiwoo Shin
-</div>
-<div class="listing-reading-time">19 min</div>
-</a>
-</div>
-</div>
-<div class="quarto-post image-right" data-index="2" data-categories="U2FmZXR5JTJDUmVmdXNhbCUyQ0xMTSUyQ0ludGVycHJldGFiaWxpdHklMkNTdXJ2ZXklMkNBSS1Bc3Npc3RlZA==" data-listing-date-sort="1790780400000" data-listing-file-modified-sort="1790861191452" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="19" data-listing-word-count-sort="3682">
-<div class="thumbnail"><a href="./posts/2026-10-01-where-refusal-comes-from/index.html" class="no-external">
-
-<div class="listing-item-img-placeholder card-img-top" >&nbsp;</div>
-
-</a></div>
-<div class="body">
-<h3 class="no-anchor listing-title">
-<a href="./posts/2026-10-01-where-refusal-comes-from/index.html" class="no-external">[Safety] Where Does a Refusal Come From?</a>
-</h3>
-<div class="listing-categories">
-
-<div class="listing-category" onclick="window.quartoListingCategory('U2FmZXR5'); return false;">Safety</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('UmVmdXNhbA=='); return false;">Refusal</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('TExN'); return false;">LLM</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('SW50ZXJwcmV0YWJpbGl0eQ=='); return false;">Interpretability</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('U3VydmV5'); return false;">Survey</div>
-
-<div class="listing-category" onclick="window.quartoListingCategory('QUktQXNzaXN0ZWQ='); return false;">AI-Assisted</div>
-
-</div>
-<div class="delink listing-description"><a href="./posts/2026-10-01-where-refusal-comes-from/index.html" class="no-external">
-<p>Refusing a benign request is a real cost, not a free safety margin. What the evidence says about where in the pipeline the refusal decision is actually made — and why models refuse the topic rather than the intent.</p>
-</a></div>
-</div>
-<div class="metadata">
-<a href="./posts/2026-10-01-where-refusal-comes-from/index.html" class="no-external">
-<div class="listing-date">
-Oct 1, 2026
-</div>
-<div class="listing-author">
-Jiwoo Shin
-</div>
-<div class="listing-reading-time">19 min</div>
-</a>
-</div>
-</div>
-<div class="quarto-post image-right" data-index="3" data-categories="RGFpbHk=" data-listing-date-sort="1790694000000" data-listing-file-modified-sort="1790833206083" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="3" data-listing-word-count-sort="512">
+<div class="quarto-post image-right" data-index="0" data-categories="RGFpbHk=" data-listing-date-sort="1790694000000" data-listing-file-modified-sort="1790825312650" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="3" data-listing-word-count-sort="512">
 <div class="thumbnail"><a href="./posts/2026-09-30-first-note/index.html" class="no-external">
 
 <img loading="lazy" src="./posts/2026-09-30-first-note/images/ot-cover.jpg" class="thumbnail-image" alt="대학원 신입생 OT">
