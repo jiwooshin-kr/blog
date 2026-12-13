@@ -113,6 +113,89 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<script>
+/* Color themes: white (default), green, purple, blue, black.
+   The palettes live in styles.css as CSS variables under html[data-theme].
+   White, green and purple sit on Quarto's light stylesheet; blue and black
+   sit on its dark one, so this script also keeps Quarto's light/dark switch
+   in step with the chosen theme. */
+(() => {
+  const THEMES = [
+    { id: "white", label: "White" },
+    { id: "green", label: "Green" },
+    { id: "purple", label: "Purple" },
+    { id: "blue", label: "Blue" },
+    { id: "black", label: "Black" },
+  ];
+  const DARK = { blue: true, black: true };
+  const KEY = "blog-theme";
+  const valid = (t) => THEMES.some((x) => x.id === t);
+
+  const read = () => {
+    try {
+      const t = window.localStorage.getItem(KEY);
+      return valid(t) ? t : "white";
+    } catch (e) {
+      return "white";
+    }
+  };
+
+  // Runs in <head>, before the body is painted: set the palette and tell
+  // Quarto which stylesheet (light or dark) to load, so there is no flash.
+  const prime = (t) => {
+    document.documentElement.dataset.theme = t;
+    try {
+      window.localStorage.setItem(KEY, t);
+      window.localStorage.setItem("quarto-color-scheme", DARK[t] ? "alternate" : "default");
+    } catch (e) {}
+  };
+
+  let current = read();
+  prime(current);
+
+  const syncQuarto = () => {
+    const isDark = document.body.classList.contains("quarto-dark");
+    if (isDark !== !!DARK[current] && typeof window.quartoToggleColorScheme === "function") {
+      window.quartoToggleColorScheme();
+    }
+  };
+
+  const mark = () => {
+    document.querySelectorAll(".theme-dot").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.theme === current));
+    });
+  };
+
+  const choose = (t) => {
+    current = t;
+    prime(t);
+    syncQuarto();
+    mark();
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".quarto-navbar-tools").forEach((tools) => {
+      const picker = document.createElement("div");
+      picker.className = "theme-picker";
+      picker.setAttribute("role", "group");
+      picker.setAttribute("aria-label", "Color theme");
+      THEMES.forEach((t) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "theme-dot theme-dot-" + t.id;
+        b.dataset.theme = t.id;
+        b.title = t.label;
+        b.setAttribute("aria-label", t.label + " theme");
+        b.addEventListener("click", () => choose(t.id));
+        picker.appendChild(b);
+      });
+      tools.insertBefore(picker, tools.firstChild);
+    });
+    syncQuarto();
+    mark();
+  });
+})();
+</script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
@@ -304,8 +387,7 @@ window.Quarto = {
       }
     };
     const authorPrefersDark = false;
-    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-    const darkModeDefault = queryPrefersDark.matches;
+    const darkModeDefault = authorPrefersDark;
       document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
       document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
     let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
@@ -318,14 +400,6 @@ window.Quarto = {
       toggleGiscusIfUsed(toAlternate, darkModeDefault);
       window.dispatchEvent(new Event('resize'));
     };
-    queryPrefersDark.addEventListener("change", e => {
-      if(window.localStorage.getItem("quarto-color-scheme") !== null)
-        return;
-      const alternate = e.matches
-      toggleColorMode(alternate);
-      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
-      toggleGiscusIfUsed(alternate, darkModeDefault);
-    });
     // Switch to dark mode if need be
     if (hasAlternateSentinel()) {
       toggleColorMode(true);
