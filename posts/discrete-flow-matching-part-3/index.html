@@ -78,14 +78,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-0a6b7249c26820e032cb0bd839ff02b1.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../../site_libs/bootstrap/bootstrap-dark-5d9b4afeaa93ab2447d0c22245fa662a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-a0f9fd0d421825b736dc1bbcbcba2219.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -113,21 +109,120 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "search-label": "Search"
   }
 }</script>
+<style>
+/* Color themes: white (default), sepia, green, blue, purple.
+   All five are light papers: a faint tint for the page and one calm accent.
+   The palettes are the CSS variables that styles.css reads. They live here,
+   next to the picker script, so markup and styles always arrive together. */
+
+html[data-theme="sepia"] body {
+  --ink: #2b2418;
+  --ink-2: #4d4332;
+  --muted: #7a6e5a;
+  --line: #e3dac6;
+  --line-strong: #d1c5ab;
+  --tint: #efe8d8;
+  --surface: #f8f4ea;
+  --nav-bg: rgba(248, 244, 234, 0.94);
+  --accent: #9a6b3a;
+  --accent-ink: #7f5529;
+}
+
+html[data-theme="green"] body {
+  --ink: #1f2a22;
+  --ink-2: #3f4f43;
+  --muted: #66766a;
+  --line: #dbe3d5;
+  --line-strong: #c5d1bd;
+  --tint: #e9eee4;
+  --surface: #f4f6f1;
+  --nav-bg: rgba(244, 246, 241, 0.94);
+  --accent: #4a7c59;
+  --accent-ink: #3b6648;
+}
+
+html[data-theme="blue"] body {
+  --ink: #1a2636;
+  --ink-2: #3a4a60;
+  --muted: #61728a;
+  --line: #d6e0ee;
+  --line-strong: #bfcde0;
+  --tint: #e6edf6;
+  --surface: #f2f6fb;
+  --nav-bg: rgba(242, 246, 251, 0.94);
+  --accent: #3d6fa8;
+  --accent-ink: #2f5a8c;
+}
+
+html[data-theme="purple"] body {
+  --ink: #241f33;
+  --ink-2: #463f5a;
+  --muted: #6f6885;
+  --line: #ded9ea;
+  --line-strong: #cac2dc;
+  --tint: #ece8f4;
+  --surface: #f6f4fa;
+  --nav-bg: rgba(246, 244, 250, 0.94);
+  --accent: #7a5ea8;
+  --accent-ink: #634b8c;
+}
+
+/* the picker: five small dots in the navbar */
+.quarto-navbar-tools {
+  align-items: center;
+  display: flex;
+}
+
+.theme-picker {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+  margin: 0 0.35rem 0 0.75rem;
+}
+
+.theme-picker .theme-dot {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--dot, #fff);
+  border: 1px solid var(--line-strong, #cfdae6);
+  border-radius: 50%;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: block;
+  flex: none;
+  height: 15px;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  transition: transform 140ms ease;
+  width: 15px;
+}
+
+.theme-picker .theme-dot:hover {
+  transform: scale(1.15);
+}
+
+.theme-picker .theme-dot[aria-pressed="true"] {
+  outline: 2px solid var(--accent, #2f7fa7);
+  outline-offset: 2px;
+}
+
+.theme-dot-white { --dot: #ffffff; }
+.theme-dot-sepia { --dot: #dcc9a3; }
+.theme-dot-green { --dot: #a9c3a4; }
+.theme-dot-blue { --dot: #a8c0de; }
+.theme-dot-purple { --dot: #b9a9d6; }
+</style>
 <script>
-/* Color themes: white (default), green, purple, blue, black.
-   The palettes live in styles.css as CSS variables under html[data-theme].
-   White, green and purple sit on Quarto's light stylesheet; blue and black
-   sit on its dark one, so this script also keeps Quarto's light/dark switch
-   in step with the chosen theme. */
 (() => {
   const THEMES = [
     { id: "white", label: "White" },
+    { id: "sepia", label: "Sepia" },
     { id: "green", label: "Green" },
-    { id: "purple", label: "Purple" },
     { id: "blue", label: "Blue" },
-    { id: "black", label: "Black" },
+    { id: "purple", label: "Purple" },
   ];
-  const DARK = { blue: true, black: true };
   const KEY = "blog-theme";
   const valid = (t) => THEMES.some((x) => x.id === t);
 
@@ -140,25 +235,16 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     }
   };
 
-  // Runs in <head>, before the body is painted: set the palette and tell
-  // Quarto which stylesheet (light or dark) to load, so there is no flash.
-  const prime = (t) => {
+  // Runs in <head>, before the body is painted, so there is no flash.
+  const apply = (t) => {
     document.documentElement.dataset.theme = t;
     try {
       window.localStorage.setItem(KEY, t);
-      window.localStorage.setItem("quarto-color-scheme", DARK[t] ? "alternate" : "default");
     } catch (e) {}
   };
 
   let current = read();
-  prime(current);
-
-  const syncQuarto = () => {
-    const isDark = document.body.classList.contains("quarto-dark");
-    if (isDark !== !!DARK[current] && typeof window.quartoToggleColorScheme === "function") {
-      window.quartoToggleColorScheme();
-    }
-  };
+  apply(current);
 
   const mark = () => {
     document.querySelectorAll(".theme-dot").forEach((b) => {
@@ -166,15 +252,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     });
   };
 
-  const choose = (t) => {
-    current = t;
-    prime(t);
-    syncQuarto();
-    mark();
-  };
-
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".quarto-navbar-tools").forEach((tools) => {
+    // the navbar's tool area; fall back to the navbar itself
+    const hosts = document.querySelectorAll(".quarto-navbar-tools");
+    const targets = hosts.length ? hosts : document.querySelectorAll("#quarto-header .navbar-container");
+    targets.forEach((host) => {
       const picker = document.createElement("div");
       picker.className = "theme-picker";
       picker.setAttribute("role", "group");
@@ -186,12 +268,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
         b.dataset.theme = t.id;
         b.title = t.label;
         b.setAttribute("aria-label", t.label + " theme");
-        b.addEventListener("click", () => choose(t.id));
+        b.addEventListener("click", () => {
+          current = t.id;
+          apply(current);
+          mark();
+        });
         picker.appendChild(b);
       });
-      tools.insertBefore(picker, tools.firstChild);
+      hosts.length ? host.insertBefore(picker, host.firstChild) : host.appendChild(picker);
     });
-    syncQuarto();
     mark();
   });
 })();
@@ -244,169 +329,7 @@ window.Quarto = {
 <meta name="twitter:card" content="summary_large_image">
 </head>
 
-<body class="nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
-    const toggleBodyColorMode = (bsSheetEl) => {
-      const mode = bsSheetEl.getAttribute("data-mode");
-      const bodyEl = window.document.querySelector("body");
-      if (mode === "dark") {
-        bodyEl.classList.add("quarto-dark");
-        bodyEl.classList.remove("quarto-light");
-      } else {
-        bodyEl.classList.add("quarto-light");
-        bodyEl.classList.remove("quarto-dark");
-      }
-    }
-    const toggleBodyColorPrimary = () => {
-      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
-      if (bsSheetEl) {
-        toggleBodyColorMode(bsSheetEl);
-      }
-    }
-    const setColorSchemeToggle = (alternate) => {
-      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
-      for (let i=0; i < toggles.length; i++) {
-        const toggle = toggles[i];
-        if (toggle) {
-          if (alternate) {
-            toggle.classList.add("alternate");
-          } else {
-            toggle.classList.remove("alternate");
-          }
-        }
-      }
-    };
-    const toggleColorMode = (alternate) => {
-      // Switch the stylesheets
-      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
-      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
-      manageTransitions('#quarto-margin-sidebar .nav-link', false);
-      if (alternate) {
-        // note: dark is layered on light, we don't disable primary!
-        enableStylesheet(alternateStylesheets);
-        for (const sheetNode of alternateStylesheets) {
-          if (sheetNode.id === "quarto-bootstrap") {
-            toggleBodyColorMode(sheetNode);
-          }
-        }
-      } else {
-        disableStylesheet(alternateStylesheets);
-        enableStylesheet(primaryStylesheets)
-        toggleBodyColorPrimary();
-      }
-      manageTransitions('#quarto-margin-sidebar .nav-link', true);
-      // Switch the toggles
-      setColorSchemeToggle(alternate)
-      // Hack to workaround the fact that safari doesn't
-      // properly recolor the scrollbar when toggling (#1455)
-      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
-        manageTransitions("body", false);
-        window.scrollTo(0, 1);
-        setTimeout(() => {
-          window.scrollTo(0, 0);
-          manageTransitions("body", true);
-        }, 40);
-      }
-    }
-    const disableStylesheet = (stylesheets) => {
-      for (let i=0; i < stylesheets.length; i++) {
-        const stylesheet = stylesheets[i];
-        stylesheet.rel = 'disabled-stylesheet';
-      }
-    }
-    const enableStylesheet = (stylesheets) => {
-      for (let i=0; i < stylesheets.length; i++) {
-        const stylesheet = stylesheets[i];
-        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
-          stylesheet.rel = 'stylesheet';
-        }
-      }
-    }
-    const manageTransitions = (selector, allowTransitions) => {
-      const els = window.document.querySelectorAll(selector);
-      for (let i=0; i < els.length; i++) {
-        const el = els[i];
-        if (allowTransitions) {
-          el.classList.remove('notransition');
-        } else {
-          el.classList.add('notransition');
-        }
-      }
-    }
-    const isFileUrl = () => {
-      return window.location.protocol === 'file:';
-    }
-    const hasAlternateSentinel = () => {
-      let styleSentinel = getColorSchemeSentinel();
-      if (styleSentinel !== null) {
-        return styleSentinel === "alternate";
-      } else {
-        return false;
-      }
-    }
-    const setStyleSentinel = (alternate) => {
-      const value = alternate ? "alternate" : "default";
-      if (!isFileUrl()) {
-        window.localStorage.setItem("quarto-color-scheme", value);
-      } else {
-        localAlternateSentinel = value;
-      }
-    }
-    const getColorSchemeSentinel = () => {
-      if (!isFileUrl()) {
-        const storageValue = window.localStorage.getItem("quarto-color-scheme");
-        return storageValue != null ? storageValue : localAlternateSentinel;
-      } else {
-        return localAlternateSentinel;
-      }
-    }
-    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
-      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
-      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
-      let newTheme = '';
-      if(authorPrefersDark) {
-        newTheme = isAlternate ? baseTheme : alternateTheme;
-      } else {
-        newTheme = isAlternate ? alternateTheme : baseTheme;
-      }
-      const changeGiscusTheme = () => {
-        // From: https://github.com/giscus/giscus/issues/336
-        const sendMessage = (message) => {
-          const iframe = document.querySelector('iframe.giscus-frame');
-          if (!iframe) return;
-          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
-        }
-        sendMessage({
-          setConfig: {
-            theme: newTheme
-          }
-        });
-      }
-      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
-      if (isGiscussLoaded) {
-        changeGiscusTheme();
-      }
-    };
-    const authorPrefersDark = false;
-    const darkModeDefault = authorPrefersDark;
-      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
-      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
-    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
-    // Dark / light mode switch
-    window.quartoToggleColorScheme = () => {
-      // Read the current dark / light value
-      let toAlternate = !hasAlternateSentinel();
-      toggleColorMode(toAlternate);
-      setStyleSentinel(toAlternate);
-      toggleGiscusIfUsed(toAlternate, darkModeDefault);
-      window.dispatchEvent(new Event('resize'));
-    };
-    // Switch to dark mode if need be
-    if (hasAlternateSentinel()) {
-      toggleColorMode(true);
-    } else {
-      toggleColorMode(false);
-    }
-  </script>
+<body class="nav-fixed quarto-light">
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top quarto-banner">
@@ -438,7 +361,6 @@ window.Quarto = {
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
-  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
 </div>
       </div> <!-- /container-fluid -->
     </nav>
@@ -504,7 +426,6 @@ window.Quarto = {
     </div>
 <!-- main -->
 <main class="content quarto-banner-title-block" id="quarto-document-content">
-
 
 
 
@@ -868,19 +789,6 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
-    // Ensure there is a toggle, if there isn't float one in the top right
-    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
-      const a = window.document.createElement('a');
-      a.classList.add('top-right');
-      a.classList.add('quarto-color-scheme-toggle');
-      a.href = "";
-      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
-      const i = window.document.createElement("i");
-      i.classList.add('bi');
-      a.appendChild(i);
-      window.document.body.appendChild(a);
-    }
-    setColorSchemeToggle(hasAlternateSentinel())
     const icon = "";
     const anchorJS = new window.AnchorJS();
     anchorJS.options = {
@@ -1287,9 +1195,6 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
     const getTheme = () => {
       let baseTheme = document.getElementById('giscus-base-theme').value;
       let altTheme = document.getElementById('giscus-alt-theme').value;
-      if (authorPrefersDark) {
-          [baseTheme, altTheme] = [altTheme, baseTheme];
-      }
       return document.body.classList.contains('quarto-dark') ? altTheme : baseTheme;
     };
     const script = document.createElement("script");

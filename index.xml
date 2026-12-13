@@ -26,7 +26,6 @@
 
 
 
-
 <p><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/">Part 1</a> built a probability path for tokens and <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> found a velocity that generates it. But a path does not fix its velocity. This post asks:</p>
 <blockquote class="blockquote">
 <p>Many velocities generate the same path. Which one should we use?</p>
@@ -387,7 +386,6 @@ c = 0.2
 
 
 
-
 <p>In <a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/">Part 1</a> discrete flow matching got its two ingredients: the mixture path, and the probability velocity with its continuity equation. Two questions were left:</p>
 <blockquote class="blockquote">
 <p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <img src="https://latex.codecogs.com/png.latex?x_1">, which is unknown when we generate?</p>
@@ -686,7 +684,6 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 
 
 
-
 <p>Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?</p>
 <p>The difficulty is that a token is not a point in space. We cannot average “tea” and “coffee”, and we cannot move “tea” a little toward “coffee”. A token can only stay or jump.</p>
 <p>Discrete Flow Matching (DFM, <a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>) keeps the idea of flow matching and changes two formulas:</p>
@@ -896,7 +893,6 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
   <dc:creator>Jiwoo Shin</dc:creator>
   <link>https://jiwooshin-kr.github.io/blog/posts/2026-09-30-first-note/</link>
   <description><![CDATA[ 
-
 
 
 
