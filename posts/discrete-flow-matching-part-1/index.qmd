@@ -13,15 +13,23 @@ Flow matching made continuous generative models simpler. We choose any source di
 
 Discrete Flow Matching (DFM, [Gat et al., 2024](https://arxiv.org/abs/2407.15595)) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.
 
-These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof. Jong Chul Ye. The structure follows the lecture. The numerical examples, the figures and the code are my own.
+These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof. Jong Chul Ye. The structure follows the lecture. The numerical examples, the code and the figures are my own, except for the two paper figures in the recap below.
 
 - **Part 1** (this post) builds the path and the velocity.
 - [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) finds the velocity of the path, shows that the network only has to learn a denoiser, and measures the error of the sampler.
 - [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which velocity is the best one for a given path.
 
-## Flow matching in one paragraph
+## From diffusion to flow in continuous space
 
-A continuous flow model ([Lipman et al., 2023](https://arxiv.org/abs/2210.02747); [Liu et al., 2023](https://arxiv.org/abs/2209.03003)) draws a source sample $X_0$ and a data sample $X_1$ and *defines* the states in between by interpolation:
+It helps to recall first what flows changed in continuous space, because discrete flow matching makes the same change for tokens.
+
+![Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by running it in reverse. Figure 1 of Song et al. (2021).](song2021-fig1.png){fig-alt="Data on the left is turned into noise on the right by a forward SDE, and a reverse SDE turns noise back into data"}
+
+A continuous *diffusion* model ([Song et al., 2021](https://arxiv.org/abs/2011.13456)) starts from a forward process that turns data into noise. We must choose two things for it. The first is *how* noise is added at each time, set by $g(t)$ in the forward equation $\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w$. The second is *where* the process ends: a horizon $T$ large enough that $p_T$ is close to a prior we can sample.
+
+![Continuous flow. Left: linear interpolation between samples of two distributions. Right: the flow it induces. Panels (a) and (b) of Figure 2 of Liu et al. (2023).](liu2023-fig2ab.png){fig-alt="Left: straight lines connecting samples of two distributions, crossing each other. Right: the paths of the induced flow, which do not cross" width=75%}
+
+A continuous *flow* model ([Lipman et al., 2023](https://arxiv.org/abs/2210.02747); [Liu et al., 2023](https://arxiv.org/abs/2209.03003)) needs neither. We choose any source distribution, draw a source sample $X_0$ and a data sample $X_1$, and *define* the states in between by interpolation:
 
 $$X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0$$
 
@@ -133,5 +141,6 @@ We now have a path, the mixture path, and a test for whether a velocity generate
 
 - J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
 - I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
+- Y. Song, J. Sohl-Dickstein, D. P. Kingma, A. Kumar, S. Ermon, B. Poole, *Score-Based Generative Modeling through Stochastic Differential Equations*, ICLR 2021.
 - Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le, *Flow Matching for Generative Modeling*, ICLR 2023.
 - X. Liu, C. Gong, Q. Liu, *Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow*, ICLR 2023.
