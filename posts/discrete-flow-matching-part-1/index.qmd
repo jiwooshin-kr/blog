@@ -117,6 +117,8 @@ $$u_t(x,z)\ge0\quad\text{for }x\ne z,\qquad\sum_xu_t(x,z)=0$$
 
 So the rate conditions alone are not enough. The step size must also be small enough.
 
+**A rate matrix.** These are the conditions on the rate matrix of a continuous-time Markov chain (CTMC): non-negative off-diagonal entries, and rows that sum to 0. If $Q_t(z,x)$ is the rate of the jump $z\to x$, then $u_t(x,z)=Q_t(z,x)$. So the probability velocity is a rate matrix with the indices swapped, and sampling with it simulates a CTMC. Part 2 uses this to connect DFM to discrete diffusion.
+
 ![One Euler step from the token "tea" with $h=0.2$, for the rates $u(\text{coffee},\text{tea})=2$ and $u(\text{milk},\text{tea})=0.5$. The velocity moves probability, not the token itself.](euler-step.png){fig-alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."}
 
 ## The continuity equation

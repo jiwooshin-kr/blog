@@ -27,7 +27,7 @@ In [Part 1](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-par
 
 The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the **probability denoiser**, and this is what the network learns. Training and sampling then take a few lines each.
 
-The second half of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.
+A short section then connects the result to discrete diffusion, which reaches the same sampler from the other side. The last part of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.
 
 A short reminder of the notation. Time runs from the source at $t=0$ to the data at $t=1$. Under the mixture path, each position has switched from its source token to its data token with probability $\kappa_t$. The velocity $u_t(x,z)$ is the rate of the jump from the current value $z$ to $x$, and it generates a path $p_t$ when $\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$.
 
@@ -143,6 +143,52 @@ for k in range(n):
 
 **The source decides which tokens can still change.** With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. So with an exact denoiser revealed tokens are simply copied, and a learned network is made to copy them. For $\kappa_t=t$ this is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.
 
+## Connections to CTMC diffusion
+
+Discrete diffusion models reach the same sampler from the other side. The connection has two steps.
+
+**The velocity is a rate matrix.** A continuous-time Markov chain (CTMC) is described by a rate matrix $Q_t$, where $Q_t(z,x)$ is the rate of the jump $z\to x$. The probability velocity is this matrix with the indices swapped, $u_t(x,z)=Q_t(z,x)$, and the continuity equation $\dot p_t(x)=\sum_zp_t(z)\,Q_t(z,x)$ is the Kolmogorov forward equation of the chain. So the sampler above simulates a CTMC.
+
+**The reverse rate needs a ratio.** Diffusion models choose a noising CTMC first and generate with its time reversal. Write $R_t(y,x)$ for the noising rate of the jump $y\to x$. The reversal jumps from $x$ to $y$ at the rate
+
+$$\hat R_t(x,y)=R_t(y,x)\,\frac{p_t(y)}{p_t(x)}\qquad(y\ne x)$$
+
+([Campbell et al., 2022](https://arxiv.org/abs/2205.14987)). The noising rate is designed, so it is known. The ratio depends on the data. SEDD ([Lou et al., 2024](https://arxiv.org/abs/2310.16834)) trains the network to output these ratios, which it calls the concrete score.
+
+**The ratio needs only the denoiser.** For one token, the ratio is an average of a known ratio over the denoiser:
+
+$$\frac{p_t(y)}{p_t(x)}=\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\;p_{1\mid t}(x_1\mid x)$$
+
+The first factor comes from the noising process alone. For a sequence, $y$ differs from $x$ at one position, and the noising process acts on each position separately. So the same formula holds with the denoiser of that position, $p_{1\mid t}(x_1^i\mid X_t)$.
+
+> **The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.**
+
+::: {.callout-note collapse="true" title="Proof"}
+*The ratio.* Assume $p_t(x\mid x_1)>0$ for every data token $x_1$. Bayes' rule gives $\Pr(X_1=x_1)=p_{1\mid t}(x_1\mid x)\,p_t(x)/p_t(x\mid x_1)$. Then
+
+$$p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)$$
+
+and dividing by $p_t(x)$ gives the formula.
+
+*The mask source.* Read the mixture path backward in time. A position holds its data token with probability $\kappa_t$, so going backward a data token is masked at rate $\dot\kappa_t/\kappa_t$. This is the noising process: $R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t$ for every token $y$, and all other rates are 0. Given $x_1$, a position is $x_1$ with probability $\kappa_t$ and $\mathrm{M}$ with probability $1-\kappa_t$. For $x=\mathrm{M}$ the assumption holds, and
+
+$$\frac{p_t(y)}{p_t(\mathrm{M})}=\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M}),\qquad\hat R_t(\mathrm{M},y)=\frac{\dot\kappa_t}{\kappa_t}\cdot\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})=\frac{\dot\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})$$
+
+This is the marginal velocity $u_t(y,\mathrm{M})$. From a revealed token the reverse rate is 0, because no noising jump ends at a token. This matches the zero velocity at revealed positions.
+:::
+
+So learning the ratio and learning the denoiser are two ways to write the same rate. Earlier work differs in where it starts and in what the network outputs:
+
+| | Starts from | The network learns |
+|:---|:---|:---|
+| D3PM ([Austin et al., 2021](https://arxiv.org/abs/2107.03006)) | a noising chain in discrete time | the denoiser, with an ELBO |
+| [Campbell et al. (2022)](https://arxiv.org/abs/2205.14987) | a noising CTMC and its reversal | the denoiser, with a continuous-time ELBO |
+| SEDD ([Lou et al., 2024](https://arxiv.org/abs/2310.16834)) | the same reversal | the ratios, with a score entropy loss |
+| MDLM ([Sahoo et al., 2024](https://arxiv.org/abs/2406.07524)), RADD ([Ou et al., 2024](https://arxiv.org/abs/2406.03736)) | mask noising | the denoiser, with a weighted cross-entropy |
+| DFM ([Gat et al., 2024](https://arxiv.org/abs/2407.15595)) | a path, with any source and scheduler | the denoiser, with a plain cross-entropy |
+
+What DFM changes is the starting point. A diffusion model picks a noising process and has to reverse it. DFM picks the path, and any velocity that satisfies the continuity equation will do. With a mask source the two give the same sampler. But the path view also allows other sources, and, as Part 3 shows, other velocities and other paths.
+
 ## An exact denoiser is not enough
 
 The denoiser gives one distribution per position, $p_{1\mid t}(x^i\mid X_t)$. The Euler step updates all positions in parallel from the same $X_t$, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other.
@@ -217,6 +263,7 @@ The first step is detailed balance, and the second holds because each row of a r
 
 - **With the data known, the velocity is simple.** A token that has not switched yet jumps straight to its data token, at rate $\dot\kappa_t/(1-\kappa_t)$.
 - **With the data unknown, the denoiser takes its place.** The marginal velocity is the same formula with $p_{1\mid t}$ in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.
+- **Diffusion reaches the same rate.** The velocity is the rate matrix of a CTMC. The reverse rate of a noising process needs a probability ratio, and the ratio needs only the denoiser.
 - **The sampler is not exact, even when the denoiser is.** Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token while keeping the correct distribution stationary.
 
 ## What comes next
@@ -228,4 +275,8 @@ The marginal velocity is *a* velocity that generates the mixture path. It is not
 - J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
 - I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
 - A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, *A Continuous Time Framework for Discrete Denoising Models*, NeurIPS 2022.
+- J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, *Structured Denoising Diffusion Models in Discrete State-Spaces*, NeurIPS 2021.
+- A. Lou, C. Meng, S. Ermon, *Discrete Diffusion Modeling by Estimating the Ratios of the Data Distribution*, ICML 2024.
+- S. S. Sahoo, M. Arriola, Y. Schiff, A. Gokaslan, E. Marroquin, J. T. Chiu, A. Rush, V. Kuleshov, *Simple and Effective Masked Diffusion Language Models*, NeurIPS 2024.
+- J. Ou, S. Nie, K. Xue, F. Zhu, J. Sun, Z. Li, C. Li, *Your Absorbing Discrete Diffusion Secretly Models the Conditional Distributions of Clean Data*, ICLR 2025.
 - A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, *Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design*, ICML 2024.
