@@ -20,19 +20,116 @@
   --rail-gap: 4.5rem; /* gap between article column and rail */
 }
 
-/* dark palette — Quarto's toggle puts .quarto-dark on <body> */
-body.quarto-dark {
-  --ink: #e6ecf3;
-  --ink-2: #c3cedb;
-  --muted: #8b99ab;
-  --line: #232e3c;
-  --line-strong: #2f3c4d;
-  --tint: #171f2a;
-  --surface: #10161f;
-  --nav-bg: rgba(16, 22, 31, 0.94);
-  --accent: #5aa7cd;
-  --accent-ink: #7fb8d8;
+/* --------------------------------------------------------------------------
+   Color themes — chosen with the dots in the navbar (_theme.html).
+   White is the default (:root above). Green and purple are tinted papers on
+   Quarto's light stylesheet; blue and black sit on its dark stylesheet.
+   Muted on purpose: tints for the page, one calm accent each.
+   -------------------------------------------------------------------------- */
+
+/* black — also the fallback whenever Quarto's dark stylesheet is active */
+body.quarto-dark,
+html[data-theme="black"] body {
+  --ink: #ececec;
+  --ink-2: #c9cbce;
+  --muted: #8f9296;
+  --line: #2a2c2f;
+  --line-strong: #3a3d41;
+  --tint: #1b1c1e;
+  --surface: #121314;
+  --nav-bg: rgba(18, 19, 20, 0.94);
+  --accent: #8ab4c9;
+  --accent-ink: #a5c6d6;
 }
+
+/* blue — deep navy */
+html[data-theme="blue"] body {
+  --ink: #e6ecf5;
+  --ink-2: #c2cde0;
+  --muted: #8c9ab3;
+  --line: #22314c;
+  --line-strong: #2f4163;
+  --tint: #16233b;
+  --surface: #0f1a2e;
+  --nav-bg: rgba(15, 26, 46, 0.94);
+  --accent: #6aa8e0;
+  --accent-ink: #8dbdea;
+}
+
+/* green — sage paper */
+html[data-theme="green"] body {
+  --ink: #1f2a22;
+  --ink-2: #3f4f43;
+  --muted: #66766a;
+  --line: #dbe3d5;
+  --line-strong: #c5d1bd;
+  --tint: #e9eee4;
+  --surface: #f4f6f1;
+  --nav-bg: rgba(244, 246, 241, 0.94);
+  --accent: #4a7c59;
+  --accent-ink: #3b6648;
+}
+
+/* purple — lavender paper */
+html[data-theme="purple"] body {
+  --ink: #241f33;
+  --ink-2: #463f5a;
+  --muted: #6f6885;
+  --line: #ded9ea;
+  --line-strong: #cac2dc;
+  --tint: #ece8f4;
+  --surface: #f6f4fa;
+  --nav-bg: rgba(246, 244, 250, 0.94);
+  --accent: #7a5ea8;
+  --accent-ink: #634b8c;
+}
+
+/* ---- theme picker: five small dots in the navbar ---- */
+
+.quarto-navbar-tools {
+  align-items: center;
+  display: flex;
+}
+
+/* Quarto's own light/dark toggle stays in the page (the picker drives it)
+   but is not shown */
+.quarto-navbar-tools .quarto-color-scheme-toggle {
+  display: none !important;
+}
+
+.theme-picker {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-inline: 0.75rem 0.35rem;
+}
+
+.theme-dot {
+  appearance: none;
+  background: var(--dot);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  height: 0.9rem;
+  padding: 0;
+  transition: transform 140ms ease;
+  width: 0.9rem;
+}
+
+.theme-dot:hover {
+  transform: scale(1.15);
+}
+
+.theme-dot[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-dot-white { --dot: #ffffff; }
+.theme-dot-green { --dot: #a9c3a4; }
+.theme-dot-purple { --dot: #b9a9d6; }
+.theme-dot-blue { --dot: #24406b; }
+.theme-dot-black { --dot: #1a1a1a; }
 
 *,
 *::before,
@@ -877,6 +974,25 @@ body:has(.quarto-title-banner) #quarto-document-content h4 {
   padding: 1rem 1.15rem;
 }
 
+/* plain output blocks (```text): same box as code, readable in every theme */
+#quarto-document-content pre:not(.sourceCode) {
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-2);
+  margin: 1.2rem 0;
+  padding: 1rem 1.15rem;
+}
+
+#quarto-document-content pre:not(.sourceCode) code {
+  background: none;
+  color: inherit;
+}
+
+#quarto-document-content {
+  color: var(--ink);
+}
+
 /* key results: an accent rule, no box */
 #quarto-document-content blockquote {
   background: none;
@@ -1191,4 +1307,15 @@ body .nav-footer {
     height: 8rem;
     width: 100%;
   }
+}
+
+/* TOC active item follows the theme accent (out-ranks Quarto's sidebar rule) */
+#quarto-margin-sidebar nav[role="doc-toc"] ul > li > a.active,
+#quarto-margin-sidebar nav[role="doc-toc"] ul > li > ul > li > a.active {
+  border-left-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+
+#quarto-margin-sidebar nav[role="doc-toc"] > ul {
+  border-left-color: var(--line);
 }
