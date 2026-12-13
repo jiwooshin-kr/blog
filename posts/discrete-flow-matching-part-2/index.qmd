@@ -222,6 +222,20 @@ The second line holds because row $y$ of $R_t$ sums to 0. Adding the continuity 
 
 The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time $t$ unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.
 
+**The flow view.** The same idea appears in discrete flow models ([Campbell et al., 2024](https://arxiv.org/abs/2402.04997)). Take a rate $R_t^*$ that generates $p_t$, and add a rate $R_t^{\mathrm{DB}}$ that is in *detailed balance* with $p_t$:
+
+$$R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)$$
+
+Here $i$ and $j$ are states. The rate $R_t^\eta$ still generates $p_t$ for every $\eta$, and $\eta$ sets how much extra randomness the sampler has for revising tokens.
+
+::: {.callout-note collapse="true" title="Proof"}
+$R_t^{\mathrm{DB}}$ moves mass but leaves $p_t$ unchanged:
+
+$$\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0$$
+
+The first step is detailed balance, and the second holds because each row of a rate matrix sums to 0. So adding $\eta\,R_t^{\mathrm{DB}}$ adds nothing to the continuity equation of $R_t^*$.
+:::
+
 ## What comes next
 
 The marginal velocity is *a* velocity that generates the mixture path. It is not the only one, because many velocities generate the same path. [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which one is the best, and finds a closed form that works for any path.
@@ -231,3 +245,4 @@ The marginal velocity is *a* velocity that generates the mixture path. It is not
 - J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
 - I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
 - A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, *A Continuous Time Framework for Discrete Denoising Models*, NeurIPS 2022.
+- A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, *Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design*, ICML 2024.

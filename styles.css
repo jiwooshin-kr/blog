@@ -15,7 +15,7 @@
   --nav-bg: rgba(255, 255, 255, 0.94);
   --accent: #2f7fa7;
   --accent-ink: #24647f;
-  --page-max: 66rem;
+  --page-max: 62rem;
   --rail: 14rem;      /* right rail (categories / TOC) */
   --rail-gap: 4.5rem; /* gap between article column and rail */
 }
@@ -259,8 +259,8 @@ body:has(#listing-listing) #quarto-margin-sidebar {
   min-width: 0;
 }
 
-.quarto-listing-default .listing-title {
-  font-size: clamp(1.15rem, 1.8vw, 1.35rem);
+.quarto-listing-default div.quarto-post .body h3.listing-title {
+  font-size: clamp(1.15rem, 1.8vw, 1.3rem);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.3;
@@ -269,6 +269,7 @@ body:has(#listing-listing) #quarto-margin-sidebar {
 
 .quarto-listing-default .listing-title a {
   color: var(--ink);
+  font-weight: 700;
   text-decoration: none;
   transition: color 140ms ease;
 }
@@ -310,6 +311,16 @@ body:has(#listing-listing) #quarto-margin-sidebar {
   height: auto;
   object-fit: cover;
   width: 100%;
+}
+
+/* diagrams (PNG/SVG) are shown whole on white; photos (JPG) fill the frame */
+.quarto-listing-default .thumbnail-image[src$=".png"],
+.quarto-listing-default .thumbnail-image[src$=".svg"],
+.related-card-image[src$=".png"],
+.related-card-image[src$=".svg"] {
+  background: #fff;
+  object-fit: contain;
+  padding: 0.4rem;
 }
 
 /* ---- category pills (in rows) ---- */
@@ -526,9 +537,29 @@ body:has(#listing-listing) #quarto-margin-sidebar {
   margin: 0;
 }
 
+.quarto-title-banner .quarto-title .subtitle,
+.quarto-title-banner .quarto-title .description {
+  max-width: calc(100% - (var(--rail) + var(--rail-gap)));
+}
+
+.quarto-title-banner .quarto-title .subtitle {
+  color: var(--ink-2);
+  font-size: 1.2rem;
+  font-weight: 400;
+  margin: 0.5rem 0 0.8rem;
+  padding-top: 0;
+}
+
+.quarto-title-banner .quarto-title .description {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+}
+
 .quarto-title-banner .quarto-categories {
   gap: 0.4rem;
-  margin-top: 0.85rem;
+  margin-top: 1rem;
 }
 
 .quarto-title-banner .quarto-category {
@@ -803,12 +834,19 @@ body:has(.quarto-title-banner) #quarto-content > .giscus {
   line-height: 1.75;
 }
 
+body:has(.quarto-title-banner) #quarto-document-content {
+  font-size: 1.04rem;
+}
+
 /* scoped to post pages so listing h3 titles are unaffected */
 body:has(.quarto-title-banner) #quarto-document-content h2 {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
+  font-size: 1.5rem;
   font-weight: 700;
-  margin-top: 2.4rem;
-  padding-bottom: 0.45rem;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.9rem;
+  margin-top: 3rem;
+  padding-bottom: 0;
 }
 
 body:has(.quarto-title-banner) #quarto-document-content h3,
@@ -838,13 +876,121 @@ body:has(.quarto-title-banner) #quarto-document-content h4 {
   padding: 1rem 1.15rem;
 }
 
+/* key results: an accent rule, no box */
 #quarto-document-content blockquote {
-  background: var(--tint);
-  border-left: 3px solid var(--accent);
-  border-radius: 0 8px 8px 0;
-  color: var(--ink-2);
+  background: none;
+  border-left: 2px solid var(--accent);
+  border-radius: 0;
+  color: var(--ink);
+  margin: 1.6rem 0;
+  padding: 0.15rem 0 0.15rem 1.15rem;
+}
+
+#quarto-document-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---- collapsible notes (proofs, derivations): a quiet disclosure row,
+   not an alert box. ID-scoped to out-rank Quarto's callout colors. ---- */
+
+#quarto-document-content div.callout {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0;
+  box-shadow: none;
   margin: 1.4rem 0;
-  padding: 0.8rem 1.1rem;
+  padding: 0 0 0 1.15rem;
+}
+
+#quarto-document-content div.callout > .callout-header {
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+  opacity: 1;
+  padding: 0.15rem 0;
+}
+
+#quarto-document-content div.callout .callout-icon-container,
+#quarto-document-content div.callout .callout-btn-toggle {
+  display: none !important;
+}
+
+#quarto-document-content div.callout .callout-title-container {
+  align-items: baseline;
+  display: flex;
+  gap: 0.5rem;
+  transition: color 140ms ease;
+}
+
+/* caret before the title: points right when closed, down when open */
+#quarto-document-content div.callout .callout-header[data-bs-toggle] .callout-title-container::before {
+  border-color: transparent transparent transparent currentColor;
+  border-style: solid;
+  border-width: 0.3em 0 0.3em 0.45em;
+  content: "";
+  flex: none;
+  opacity: 0.7;
+  transform: translateY(-0.05em);
+  transition: transform 140ms ease;
+}
+
+#quarto-document-content div.callout .callout-header[aria-expanded="true"] .callout-title-container::before {
+  transform: translateY(-0.05em) rotate(90deg);
+}
+
+#quarto-document-content div.callout .callout-header[data-bs-toggle]:hover .callout-title-container {
+  color: var(--accent);
+}
+
+#quarto-document-content div.callout .callout-body-container {
+  color: inherit;
+  font-size: inherit;
+  padding: 0.6rem 0 0.1rem;
+}
+
+#quarto-document-content div.callout .callout-body-container > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---- figures and tables ---- */
+
+#quarto-document-content figure.figure {
+  margin: 1.9rem 0;
+  text-align: center;
+}
+
+#quarto-document-content figcaption {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  margin-top: 0.6rem;
+}
+
+#quarto-document-content table {
+  border-color: var(--line);
+  font-size: 0.95rem;
+  margin: 1.5rem 0;
+}
+
+#quarto-document-content table > :not(caption) > * > * {
+  border-color: var(--line);
+  padding: 0.55rem 0.75rem;
+}
+
+#quarto-document-content table > thead > tr > th {
+  border-bottom-color: var(--line-strong);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#quarto-document-content table > thead,
+#quarto-document-content table > tbody {
+  border-top: 0;
 }
 
 #quarto-document-content img {
@@ -935,6 +1081,11 @@ body .nav-footer {
   .quarto-title-banner .quarto-title,
   #title-block-header .quarto-title-meta {
     width: min(100% - 2.5rem, var(--page-max));
+  }
+
+  .quarto-title-banner .quarto-title .subtitle,
+  .quarto-title-banner .quarto-title .description {
+    max-width: none;
   }
 
   /* single column below 992px: hairline spans full width again */
