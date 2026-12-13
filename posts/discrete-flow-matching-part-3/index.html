@@ -423,7 +423,7 @@ window.Quarto = {
   <li><a href="#checking-the-loop-with-numpy" id="toc-checking-the-loop-with-numpy" class="nav-link" data-scroll-target="#checking-the-loop-with-numpy">Checking the loop with NumPy</a></li>
   <li><a href="#the-mixture-path-is-already-optimal" id="toc-the-mixture-path-is-already-optimal" class="nav-link" data-scroll-target="#the-mixture-path-is-already-optimal">The mixture path is already optimal</a></li>
   <li><a href="#paths-from-a-distance" id="toc-paths-from-a-distance" class="nav-link" data-scroll-target="#paths-from-a-distance">Paths from a distance</a></li>
-  <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
+  <li><a href="#takeaways-from-the-series" id="toc-takeaways-from-the-series" class="nav-link" data-scroll-target="#takeaways-from-the-series">Takeaways from the series</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
 </nav>
@@ -441,6 +441,7 @@ window.Quarto = {
 <p>Many velocities generate the same path. Which one should we use?</p>
 </blockquote>
 <p><a href="https://arxiv.org/abs/2412.03487">Shaul et al.&nbsp;(2025)</a> choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for <em>any</em> path.</p>
+<p>The answer has two sides. For the mixture path nothing changes, because the velocity of Part 2 turns out to be the optimal one already. But since the closed form works for any path, the path itself becomes a design choice. The last section uses this to build a path that knows which token values are close to each other.</p>
 <p>A short reminder of the notation. For a single token, <span class="math inline">\(p_t(x)\)</span> is the probability of the value <span class="math inline">\(x\)</span> at time <span class="math inline">\(t\)</span>, and <span class="math inline">\(u_t(x,z)\)</span> is the rate of the jump from <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>. The <strong>flux</strong> <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span> is the jump rate times the mass at <span class="math inline">\(z\)</span>.</p>
 <section id="many-velocities-give-the-same-path" class="level2">
 <h2 class="anchored" data-anchor-id="many-velocities-give-the-same-path">Many velocities give the same path</h2>
@@ -459,7 +460,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="kinetic-energy">Kinetic energy</h2>
 <p>The criterion is to move as little mass as possible, measured by a kinetic energy. Given a path <span class="math inline">\(p_t\)</span> and weights <span class="math inline">\(w_t(x,z)&gt;0\)</span>, the <strong>kinetic-optimal flux</strong> <span class="math inline">\(j_t^\star\)</span> solves</p>
 <p><span class="math display">\[\min_{j\ge0}\int_0^1\sum_{x\ne z}\frac{w_t(x,z)}{p_t(z)}\,j_t(z\to x)^2\,dt\qquad\text{subject to the continuity equation}\]</span></p>
-<p>and the kinetic-optimal velocity is <span class="math inline">\(u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)\)</span>. There are two choices in this problem.</p>
+<p>and the kinetic-optimal velocity is <span class="math inline">\(u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)\)</span>. Two choices in this problem need a reason.</p>
 <ul>
 <li><strong>Why divide by <span class="math inline">\(p_t(z)\)</span>.</strong> Since <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span>, we have <span class="math inline">\(j_t(z\to x)^2/p_t(z)=p_t(z)\,u_t(x,z)^2\)</span>. This is mass times squared speed, like the kinetic energy <span class="math inline">\(\tfrac12mv^2\)</span>. With <span class="math inline">\(j^2\)</span> alone each term would be <span class="math inline">\(p_t(z)^2\,u_t(x,z)^2\)</span>, so a huge rate out of an almost empty state would cost almost nothing.</li>
 <li><strong>Why <span class="math inline">\(w_t(x,z)=1/p_t(x)\)</span>.</strong> The cost of a flow becomes <span class="math inline">\(j_t(z\to x)^2/\big(p_t(x)\,p_t(z)\big)\)</span>, which is symmetric in <span class="math inline">\(x\)</span> and <span class="math inline">\(z\)</span>. With this symmetric cost the optimum has a closed form. Other weights give a different optimum, usually with no formula. The weight is therefore a design choice.</li>
@@ -504,7 +505,7 @@ window.Quarto = {
 </section>
 <section id="checking-the-loop-with-numpy" class="level2">
 <h2 class="anchored" data-anchor-id="checking-the-loop-with-numpy">Checking the loop with NumPy</h2>
-<p>The code below computes the closed form for the three states of the figure. It then adds a flow <span class="math inline">\(c\)</span> around the loop A <span class="math inline">\(\to\)</span> B <span class="math inline">\(\to\)</span> C <span class="math inline">\(\to\)</span> A and recomputes the net inflow and the kinetic energy.</p>
+<p>Both claims are easy to check with a few lines of NumPy: the closed form reproduces the blue flows, and a loop only adds energy. The code below computes the closed form for the three states of the figure. It then adds a flow <span class="math inline">\(c\)</span> around the loop A <span class="math inline">\(\to\)</span> B <span class="math inline">\(\to\)</span> C <span class="math inline">\(\to\)</span> A and recomputes the net inflow and the kinetic energy.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>p <span class="op">=</span> np.array([<span class="fl">0.4</span>, <span class="fl">0.4</span>, <span class="fl">0.2</span>])        <span class="co"># probabilities p(A), p(B), p(C)</span></span>
@@ -591,8 +592,8 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
 <p>Since <span class="math inline">\(X_1\)</span> is guessed again at every step, an early wrong guess can be corrected later.</p>
 <p>On CIFAR-10, with each pixel value as a token and <span class="math inline">\(d(x,y)=\lvert x-y\rvert\)</span>, Shaul et al.&nbsp;(2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>). Text has no natural distance between tokens, so their text experiments keep the mixture path.</p>
 </section>
-<section id="takeaways" class="level2">
-<h2 class="anchored" data-anchor-id="takeaways">Takeaways</h2>
+<section id="takeaways-from-the-series" class="level2">
+<h2 class="anchored" data-anchor-id="takeaways-from-the-series">Takeaways from the series</h2>
 <ol type="1">
 <li><p><strong>Discrete flow matching moves probability, not points.</strong> A token cannot move a little, but the probability of where it is can. A velocity generates a path when it satisfies the rate conditions and the continuity equation.</p></li>
 <li><p><strong>The mixture path picks one endpoint per position.</strong> Its conditional velocity sends a token straight to its data token at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>.</p></li>
@@ -600,6 +601,7 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
 <li><p><strong>An exact denoiser is not enough.</strong> Tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data. A corrector keeps the distribution and can revise a wrong token.</p></li>
 <li><p><strong>A path does not fix its velocity.</strong> Minimizing the kinetic energy with weights <span class="math inline">\(1/p_t(x)\)</span> gives a closed-form velocity for any path with <span class="math inline">\(p_t&gt;0\)</span>. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.</p></li>
 </ol>
+<p>Looking back over the three posts, what I find most striking is how little the network has to change. With a mask source or a uniform source, with the mixture path or a metric-induced path, it learns the same object: the denoiser. The path and the sampler are design choices around it.</p>
 <p>The series leaves out parts of the lecture: the couplings of source and data, the text experiments, <span class="math inline">\(\tau\)</span>-leaping, and Edit Flows (<a href="https://arxiv.org/abs/2506.09018">Havasi et al., 2025</a>), which let the sequence length change.</p>
 </section>
 <section id="references" class="level2">

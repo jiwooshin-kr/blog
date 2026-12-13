@@ -423,6 +423,7 @@ window.Quarto = {
   <li><a href="#sampling" id="toc-sampling" class="nav-link" data-scroll-target="#sampling">Sampling</a></li>
   <li><a href="#an-exact-denoiser-is-not-enough" id="toc-an-exact-denoiser-is-not-enough" class="nav-link" data-scroll-target="#an-exact-denoiser-is-not-enough">An exact denoiser is not enough</a></li>
   <li><a href="#repairing-errors-with-a-corrector" id="toc-repairing-errors-with-a-corrector" class="nav-link" data-scroll-target="#repairing-errors-with-a-corrector">Repairing errors with a corrector</a></li>
+  <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
   <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -440,7 +441,8 @@ window.Quarto = {
 <blockquote class="blockquote">
 <p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <span class="math inline">\(x_1\)</span>, which is unknown when we generate?</p>
 </blockquote>
-<p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns.</p>
+<p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns. Training and sampling then take a few lines each.</p>
+<p>The second half of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.</p>
 <p>A short reminder of the notation. Time runs from the source at <span class="math inline">\(t=0\)</span> to the data at <span class="math inline">\(t=1\)</span>. Under the mixture path, each position has switched from its source token to its data token with probability <span class="math inline">\(\kappa_t\)</span>. The velocity <span class="math inline">\(u_t(x,z)\)</span> is the rate of the jump from the current value <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>, and it generates a path <span class="math inline">\(p_t\)</span> when <span class="math inline">\(\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\)</span>.</p>
 <section id="the-velocity-when-the-data-is-known" class="level2">
 <h2 class="anchored" data-anchor-id="the-velocity-when-the-data-is-known">The velocity when the data is known</h2>
@@ -517,7 +519,7 @@ window.Quarto = {
 </section>
 <section id="training" class="level2">
 <h2 class="anchored" data-anchor-id="training">Training</h2>
-<p>The network learns the denoiser with a cross-entropy loss. From <span class="math inline">\(X_t\)</span>, built by the mixture path, it predicts the data token at every position:</p>
+<p>Since the denoiser is all the network needs, training is a classification problem. From <span class="math inline">\(X_t\)</span>, built by the mixture path, the network predicts the data token at every position, with a cross-entropy loss:</p>
 <p><span class="math display">\[\mathcal L_{\mathrm{CE}}(\theta)=\mathbb E_{t,\,x_1,\,X_t}\Big[-\sum_i\log p^\theta_{1\mid t}(x_1^i\mid X_t)\Big]\]</span></p>
 <p>One training step, as a sketch with <span class="math inline">\(\kappa_t=t\)</span>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>x1 <span class="op">=</span> sample_data()                        <span class="co"># N token ids from the data</span></span>
@@ -551,7 +553,7 @@ window.Quarto = {
 <section id="an-exact-denoiser-is-not-enough" class="level2">
 <h2 class="anchored" data-anchor-id="an-exact-denoiser-is-not-enough">An exact denoiser is not enough</h2>
 <p>The denoiser gives one distribution per position, <span class="math inline">\(p_{1\mid t}(x^i\mid X_t)\)</span>. The Euler step updates all positions in parallel from the same <span class="math inline">\(X_t\)</span>, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.</p>
-<p>A small example shows it. Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each.</p>
+<p>A small example makes this concrete. Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="two-runs.png" class="img-fluid figure-img" style="width:70.0%" alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data."></p>
@@ -638,6 +640,14 @@ window.Quarto = {
 </div>
 </div>
 </div>
+</section>
+<section id="takeaways" class="level2">
+<h2 class="anchored" data-anchor-id="takeaways">Takeaways</h2>
+<ul>
+<li><strong>With the data known, the velocity is simple.</strong> A token that has not switched yet jumps straight to its data token, at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>.</li>
+<li><strong>With the data unknown, the denoiser takes its place.</strong> The marginal velocity is the same formula with <span class="math inline">\(p_{1\mid t}\)</span> in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.</li>
+<li><strong>The sampler is not exact, even when the denoiser is.</strong> Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token without changing the distribution.</li>
+</ul>
 </section>
 <section id="what-comes-next" class="level2">
 <h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
