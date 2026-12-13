@@ -1,0 +1,200 @@
+---
+title: "Discrete Flow Matching (Part 3)"
+subtitle: "Many velocities, one path: pick the one that moves the least"
+description: "A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path. This opens the door to paths that use the distance between token values."
+author: "Jiwoo Shin"
+date: "2026-12-08T09:02:00+09:00"
+categories: [Research, Diffusion, Flow-Matching]
+image: "three-states.png"
+image-alt: "Three states with probability flowing between them, and an extra loop of flow that changes no probability"
+---
+
+[Part 1](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/) built a probability path for tokens and [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) found a velocity that generates it. But a path does not fix its velocity. This post asks:
+
+> Many velocities generate the same path. Which one should we use?
+
+[Shaul et al. (2025)](https://arxiv.org/abs/2412.03487) choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for *any* path.
+
+A short reminder of the notation. For a single token, $p_t(x)$ is the probability of the value $x$ at time $t$, and $u_t(x,z)$ is the rate of the jump from $z$ to $x$. The **flux** $j_t(z\to x)=u_t(x,z)\,p_t(z)$ is the jump rate times the mass at $z$.
+
+## Many velocities give the same path
+
+Take a path over three states A, B, C. Written with the flux, the continuity equation of Part 1 is
+
+$$\dot p_t(x)=\sum_{z\ne x}\big[j_t(z\to x)-j_t(x\to z)\big]$$
+
+So a path fixes only the *net* inflow of each state.
+
+![Three states with their probabilities. The blue flows are what the changing probabilities require. The red flow of $0.1$ around the loop changes the velocities but no probability.](three-states.png){fig-alt="States A, B and C with probabilities 0.4, 0.4 and 0.2. Blue arrows carry 0.04 from A to B, 0.16 from A to C and 0.14 from B to C. Red dashed arrows add 0.1 around the loop A to B to C to A." width=75%}
+
+In the figure, $p_t=(0.4,0.4,0.2)$ and $\dot p_t=(-0.2,-0.1,+0.3)$, and the blue flows give these net changes. Adding the red flow of $0.1$ around the loop changes no net inflow, so the path is the same. The velocity changes, however. The rate from A to B goes from $0.04/0.4=0.1$ to $0.14/0.4=0.35$. The loop only sends mass in circles, so a good criterion should penalize it.
+
+## Kinetic energy
+
+The criterion is to move as little mass as possible, measured by a kinetic energy. Given a path $p_t$ and weights $w_t(x,z)>0$, the **kinetic-optimal flux** $j_t^\star$ solves
+
+$$\min_{j\ge0}\int_0^1\sum_{x\ne z}\frac{w_t(x,z)}{p_t(z)}\,j_t(z\to x)^2\,dt\qquad\text{subject to the continuity equation}$$
+
+and the kinetic-optimal velocity is $u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)$. There are two choices in this problem.
+
+- **Why divide by $p_t(z)$.** Since $j_t(z\to x)=u_t(x,z)\,p_t(z)$, we have $j_t(z\to x)^2/p_t(z)=p_t(z)\,u_t(x,z)^2$. This is mass times squared speed, like the kinetic energy $\tfrac12mv^2$. With $j^2$ alone each term would be $p_t(z)^2\,u_t(x,z)^2$, so a huge rate out of an almost empty state would cost almost nothing.
+- **Why $w_t(x,z)=1/p_t(x)$.** The cost of a flow becomes $j_t(z\to x)^2/\big(p_t(x)\,p_t(z)\big)$, which is symmetric in $x$ and $z$. With this symmetric cost the optimum has a closed form. Other weights give a different optimum, usually with no formula. The weight is therefore a design choice.
+
+## The closed form
+
+Let $p_t(x)>0$ for all $x$ and $w_t(x,z)=1/p_t(x)$. Dropping $t$, the kinetic-optimal flux is
+
+$$j^\star(z\to x)=\big[p(z)\,\dot p(x)-\dot p(z)\,p(x)\big]_+=p(x)\,p(z)\Big[\frac{\dot p(x)}{p(x)}-\frac{\dot p(z)}{p(z)}\Big]_+$$
+
+where $[s]_+=\max(s,0)$, and the kinetic-optimal velocity for $x\ne z$ is
+
+$$u^\star(x,z)=\frac{j^\star(z\to x)}{p(z)}=p(x)\big[\partial_t\log p(x)-\partial_t\log p(z)\big]_+$$
+
+::: {.callout-note collapse="true" title="Where the closed form comes from"}
+Fix $t$ and drop it from the notation. The solution takes three steps.
+
+1. **Stationarity.** With the symmetric cost, Shaul et al. (2025, Appendix B) show that the optimal flux has the form
+   $$j(z\to x)=p(x)\,p(z)\,\big[\lambda(x)-\lambda(z)\big]_+$$
+   for some function $\lambda$ on the states. So mass flows only from a state with smaller $\lambda$ to one with larger $\lambda$.
+
+2. **Continuity.** The flux must still change the probabilities as the path requires. Substituting it into the continuity equation gives a *linear* equation for $\lambda$:
+   $$\begin{aligned}
+   \dot p(x)&=\sum_{z\ne x}\big[j(z\to x)-j(x\to z)\big]\\
+   &=\sum_{z\ne x}p(x)\,p(z)\Big(\big[\lambda(x)-\lambda(z)\big]_+-\big[\lambda(z)-\lambda(x)\big]_+\Big)\\
+   &=\sum_{z\ne x}p(x)\,p(z)\,\big[\lambda(x)-\lambda(z)\big]\\
+   &=p(x)\Big(\lambda(x)-\sum_zp(z)\,\lambda(z)\Big)
+   \end{aligned}$$
+   The third line uses $[s]_+-[-s]_+=s$, and the last uses $\sum_zp(z)=1$.
+
+3. **Solution.** The equation is solved by $\lambda(x)=\dot p(x)/p(x)+\text{const}$, and the constant cancels in the flux.
+:::
+
+**It generates the path.** Using $[s]_+-[-s]_+=s$ again,
+
+$$\sum_z\big[j^\star(z\to x)-j^\star(x\to z)\big]=\sum_z\big[p(z)\,\dot p(x)-\dot p(z)\,p(x)\big]=\dot p(x)$$
+
+because $\sum_zp(z)=1$ and $\sum_z\dot p(z)=0$.
+
+**What it says.** The ratio $\dot p(x)/p(x)=\partial_t\log p(x)$ is the *relative growth rate* of state $x$. Mass flows only from a state with lower relative growth to one with higher relative growth, at a rate proportional to the difference. A flow and its reverse are never both positive, so the optimal flux has no loops.
+
+## Checking the loop with NumPy
+
+The code below computes the closed form for the three states of the figure. It then adds a flow $c$ around the loop A $\to$ B $\to$ C $\to$ A and recomputes the net inflow and the kinetic energy.
+
+```python
+import numpy as np
+
+p = np.array([0.4, 0.4, 0.2])        # probabilities p(A), p(B), p(C)
+pdot = np.array([-0.2, -0.1, 0.3])   # their rates of change
+
+# j[z, x] = flux from z to x = [p(z) pdot(x) - pdot(z) p(x)]_+
+j = np.maximum(np.outer(p, pdot) - np.outer(pdot, p), 0.0)
+
+def net_inflow(j):
+    return j.sum(axis=0) - j.sum(axis=1)   # inflow minus outflow
+
+def kinetic_energy(j):
+    return (j**2 / np.outer(p, p)).sum()   # cost j^2 / (p(z) p(x))
+
+loop = np.zeros((3, 3))
+loop[0, 1] = loop[1, 2] = loop[2, 0] = 1.0  # one unit around A -> B -> C -> A
+rows, cols = [0, 0, 1, 2], [1, 2, 2, 0]     # flows A->B, A->C, B->C, C->A
+for c in [0.0, 0.1, 0.2]:
+    jc = j + c * loop
+    print(f"c = {c}")
+    print("  net inflow (A, B, C)        :", net_inflow(jc).round(3))
+    print("  flux A->B, A->C, B->C, C->A :", jc[rows, cols].round(3))
+    print("  kinetic energy              :", kinetic_energy(jc).round(3))
+```
+
+```text
+c = 0.0
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A->B, A->C, B->C, C->A : [0.04 0.16 0.14 0.  ]
+  kinetic energy              : 0.575
+c = 0.1
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A->B, A->C, B->C, C->A : [0.14 0.16 0.24 0.1 ]
+  kinetic energy              : 1.287
+c = 0.2
+  net inflow (A, B, C)        : [-0.2 -0.1  0.3]
+  flux A->B, A->C, B->C, C->A : [0.24 0.16 0.34 0.2 ]
+  kinetic energy              : 2.625
+```
+
+At $c=0$ the closed form gives exactly the blue flows of the figure. B is losing mass but still receives some from A, because A shrinks faster relative to its probability. Each state gains $c$ and loses $c$ from the loop, so the net inflow is the same for every $c$, and every one of these fluxes generates the same path. The kinetic energy grows from $0.575$ at $c=0$ to $1.287$ at $c=0.1$ and $2.625$ at $c=0.2$, so the closed form has the lowest kinetic energy of these fluxes.
+
+![Kinetic energy against the loop flow $c$. The red loop of the first figure is $c=0.1$.](kinetic-energy.png){fig-alt="A curve of kinetic energy that increases with the loop flow c, with marked points 0.575 at c = 0, 1.287 at c = 0.1 and 2.625 at c = 0.2" width=60%}
+
+## The mixture path is already optimal
+
+What does this give for the mixture path of Part 1? Fix a position and its pair $(x_0,x_1)$ with $x_0\ne x_1$. The conditional mixture path has mass on only two states:
+
+$$p_t(x_0)=1-\kappa_t,\quad\dot p_t(x_0)=-\dot\kappa_t,\qquad p_t(x_1)=\kappa_t,\quad\dot p_t(x_1)=\dot\kappa_t$$
+
+Substituting into the closed form,
+
+$$\begin{aligned}
+j^\star(x_0\to x_1)&=\big[(1-\kappa_t)\,\dot\kappa_t-(-\dot\kappa_t)\,\kappa_t\big]_+=\dot\kappa_t\\
+j^\star(x_1\to x_0)&=\big[\kappa_t\,(-\dot\kappa_t)-\dot\kappa_t\,(1-\kappa_t)\big]_+=[-\dot\kappa_t]_+=0
+\end{aligned}$$
+
+and all other states have $p=\dot p=0$, so they receive nothing. The velocity is
+
+$$u_t^\star(x_1,x_0)=\frac{j^\star(x_0\to x_1)}{p_t(x_0)}=\frac{\dot\kappa_t}{1-\kappa_t}$$
+
+which is the rate of the conditional velocity of Part 2.
+
+> **The conditional DFM velocity is already kinetic-optimal. What the closed form adds is a velocity for any path with $p_t>0$. The new freedom is in the path itself.**
+
+## Paths from a distance
+
+Here is a path that uses this freedom. Take a pixel with ten gray levels, $0$ to $9$, and data value $x_1=7$. Under the mixture path the level 6 is as wrong as 0, because a position keeps its source value until it jumps straight to $x_1$. A **metric-induced path** instead moves mass through values close to $x_1$. Given a distance $d(x,x_1)\ge0$ that is zero only at $x=x_1$,
+
+$$p_t(x\mid x_1)=\mathrm{softmax}_x\big(-\beta_t\,d(x,x_1)\big)=\frac{e^{-\beta_td(x,x_1)}}{Z_t}$$
+
+The scheduler $\beta_t$ grows from $\beta_0=0$ to $\beta_1=\infty$. At $\beta_0=0$ every weight is $e^0=1$, so the source is uniform. As $\beta_t\to\infty$, all mass moves to $x_1$. At every time, a value closer to $x_1$ has a higher probability than a value farther from it.
+
+![A metric-induced path on ten gray levels with data value $x_1=7$ and $d(x,x_1)=\lvert x-7\rvert$, at three values of $\beta_t$.](metric-path.png){fig-alt="Three bar charts over the gray levels 0 to 9. At beta = 0 all levels have probability 0.1. At beta = 0.5 the mass is concentrated around level 7. At beta = 2 level 7 has probability 0.76."}
+
+The far levels empty first. The neighbors 6 and 8 fill up and then hand their mass to 7. Mass passes through nearby values, as in continuous diffusion.
+
+**Its velocity.** Since $\log p_t(x\mid x_1)=-\beta_t\,d(x,x_1)-\log Z_t$, the closed form gives
+
+$$\begin{aligned}
+u_t^\star(x,z\mid x_1)&=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\partial_t\log p_t(z\mid x_1)\big]_+\\
+&=p_t(x\mid x_1)\big[-\dot\beta_t\,d(x,x_1)+\dot\beta_t\,d(z,x_1)\big]_+\\
+&=p_t(x\mid x_1)\,\dot\beta_t\,\big[d(z,x_1)-d(x,x_1)\big]_+
+\end{aligned}$$
+
+The term $\partial_t\log Z_t$ cancels in the second line. A position jumps only to values closer to $x_1$ than its current value $z$. The rate is larger when the gain $d(z,x_1)-d(x,x_1)$ is larger and when $x$ is more likely.
+
+**Sampling.** This velocity depends on $x_1$, which is unknown during generation. As in Part 2, the network learns only the denoiser. To move from $t$ to $t+h$, each position $i$ is updated in two steps:
+
+1. Guess the data token: $X_1^i\sim p^\theta_{1\mid t}(\cdot\mid X_t)$.
+2. Take one Euler step toward it: $X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^\star(\cdot,X_t^i\mid X_1^i)$.
+
+Since $X_1$ is guessed again at every step, an early wrong guess can be corrected later.
+
+On CIFAR-10, with each pixel value as a token and $d(x,y)=\lvert x-y\rvert$, Shaul et al. (2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source ([Gat et al., 2024](https://arxiv.org/abs/2407.15595)). Text has no natural distance between tokens, so their text experiments keep the mixture path.
+
+## Takeaways
+
+1. **Discrete flow matching moves probability, not points.** A token cannot move a little, but the probability of where it is can. A velocity generates a path when it satisfies the rate conditions and the continuity equation.
+
+2. **The mixture path picks one endpoint per position.** Its conditional velocity sends a token straight to its data token at rate $\dot\kappa_t/(1-\kappa_t)$.
+
+3. **The network only learns a denoiser.** Averaging the conditional velocity over the unknown data replaces $\delta_{x_1}$ by the denoiser $p_{1\mid t}$. Training is a plain cross-entropy loss.
+
+4. **A finite step has a cost.** Positions updated in the same step are independent. In the two-token example this gives a wrong pair with probability exactly $1/(2n)$. A corrector keeps the distribution and can revise a wrong token.
+
+5. **A path does not fix its velocity.** Minimizing the kinetic energy with weights $1/p_t(x)$ gives a closed-form velocity for any path with $p_t>0$. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.
+
+The series leaves out parts of the lecture: the couplings of source and data, the text experiments, $\tau$-leaping, and Edit Flows ([Havasi et al., 2025](https://arxiv.org/abs/2506.09018)), which let the sequence length change.
+
+## References
+
+- J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
+- N. Shaul, I. Gat, M. Havasi, D. Severo, A. Sriram, P. Holderrieth, B. Karrer, Y. Lipman, R. T. Q. Chen, *Flow Matching with General Discrete Paths: A Kinetic-Optimal Perspective*, ICLR 2025.
+- I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
+- M. Havasi, B. Karrer, I. Gat, R. T. Q. Chen, *Edit Flows: Variable Length Discrete Flow Matching with Sequence-Level Edit Operations*, NeurIPS 2025.

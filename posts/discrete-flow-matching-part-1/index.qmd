@@ -1,0 +1,137 @@
+---
+title: "Discrete Flow Matching (Part 1)"
+subtitle: "Move probability, not points"
+description: "Flow matching needs a probability path and a velocity that generates it. For tokens, the path picks one endpoint per position, and the velocity moves probability between token values. This post builds both and derives the discrete continuity equation."
+author: "Jiwoo Shin"
+date: "2026-12-08T09:00:00+09:00"
+categories: [Research, Diffusion, Flow-Matching]
+image: "mixture-path.png"
+image-alt: "A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens"
+---
+
+Flow matching made continuous generative models simpler. We choose any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can the same be done for text? A token cannot be averaged with another token, and it cannot move by a small amount. It can only stay or jump.
+
+Discrete Flow Matching (DFM, [Gat et al., 2024](https://arxiv.org/abs/2407.15595)) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.
+
+These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof. Jong Chul Ye. The structure follows the lecture. The numerical examples, the figures and the code are my own.
+
+- **Part 1** (this post) builds the path and the velocity.
+- [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) finds the velocity of the path, shows that the network only has to learn a denoiser, and measures the error of the sampler.
+- [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which velocity is the best one for a given path.
+
+## Flow matching in one paragraph
+
+A continuous flow model ([Lipman et al., 2023](https://arxiv.org/abs/2210.02747); [Liu et al., 2023](https://arxiv.org/abs/2209.03003)) draws a source sample $X_0$ and a data sample $X_1$ and *defines* the states in between by interpolation:
+
+$$X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0$$
+
+The distributions $p_t$ of $X_t$ form the **probability path**, and the field $u_t$ that moves samples along it is the **velocity**. The model learns the velocity and samples by integrating $\dot X_t=u_t(X_t)$ from $t=0$ to $t=1$.
+
+So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so $\dot X_t$ is not defined either.
+
+## Notation
+
+I follow the notation of the DFM paper.
+
+- **Time runs from noise to data.** $t=0$ is the *source* (noise) and $t=1$ is the *data*. This is the opposite of the usual diffusion convention.
+- **A superscript is a position.** A sequence is $x=(x^1,\dots,x^N)$, and $x^i$ is the token at position $i$.
+- **Source and data.** $X_0\sim p$ is a source sequence and $X_1\sim q$ is a data sequence. Their joint distribution $\pi(x_0,x_1)$ is called the *coupling*.
+- $\delta_y(x)$ is 1 if $x=y$ and 0 otherwise.
+
+## The mixture path
+
+The first ingredient is the path. At time $t$, each position takes its data value with probability $\kappa_t$ and keeps its source value otherwise. The **scheduler** $\kappa_t$ is non-decreasing with $\kappa_0=0$ and $\kappa_1=1$. Given a source sequence $x_0$ and a data sequence $x_1$, the path at position $i$ is
+
+$$p_t(x^i\mid x_0,x_1)=(1-\kappa_t)\,\delta_{x_0^i}(x^i)+\kappa_t\,\delta_{x_1^i}(x^i)$$
+
+and the positions are independent given $(x_0,x_1)$. This is the **mixture path**.
+
+| | Rule for the intermediate state |
+|:---|:---|
+| Continuous FM | $X_t=(1-\kappa_t)X_0+\kappa_tX_1$: average the endpoints |
+| Discrete FM | $X_t^i=X_1^i$ with probability $\kappa_t$, else $X_0^i$: pick one endpoint per position |
+
+Averaging over the coupling gives the path of $X_t$ itself:
+
+$$p_t(x)=\sum_{x_0,x_1}p_t(x\mid x_0,x_1)\,\pi(x_0,x_1)$$
+
+Since $\kappa_0=0$ and $\kappa_1=1$, it starts at the source, $p_0=p$, and ends at the data, $p_1=q$. This holds for any scheduler and any coupling, which are the two design choices of DFM.
+
+There are two common sources.
+
+- **Mask source.** $x_0=(\texttt{[M]},\dots,\texttt{[M]})$. This gives masked diffusion.
+- **Uniform source.** $x_0$ is made of random tokens. This gives uniform-state diffusion.
+
+![The mixture path with $\kappa_t=t$ on one sentence. On average a fraction $\kappa_t$ of the positions has switched to the data token.](mixture-path.png){fig-alt="Five rows from t = 0 to t = 1. On the left all tokens start as [M] and are revealed one by one. On the right they start as random words and are replaced one by one."}
+
+In the figure the random source tokens are red only for us. A model sees just the tokens, and with a uniform source it cannot tell which positions have already switched.
+
+## Probability velocity
+
+The second ingredient is the object that *generates* a path. In continuous space a velocity moves the **point**. One Euler step of size $h$ is
+
+$$X_{t+h}=X_t+h\,u_t(X_t)$$
+
+A token cannot move by a small amount. What can change by an amount proportional to $h$ is the *probability* of where the token is after the step. So DFM moves the **probability**. Its Euler step at position $i$ is
+
+$$X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^i(\cdot,X_t)$$
+
+The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds $h$ times the **probability velocity** $u_t^i(\cdot,X_t)$. Its entry $u_t^i(x^i,z)$ is the rate at which position $i$ jumps from its current value $z^i$ to $x^i$, given the current sequence $z$. Note the order: the target comes first.
+
+When only one position is involved, I drop the superscript and write $u_t(x,z)$ for the rate of the jump from $z$ to $x$.
+
+**Rate conditions.** For the step to be a probability distribution, the velocity must satisfy
+
+$$u_t(x,z)\ge0\quad\text{for }x\ne z,\qquad\sum_xu_t(x,z)=0$$
+
+- **The entries sum to one.** $\sum_x[\delta_z(x)+h\,u_t(x,z)]=1+h\cdot0=1$, by the second condition.
+- **The entries are non-negative.** For $x\ne z$ the entry is $h\,u_t(x,z)\ge0$, by the first condition. The entry at $x=z$, the probability of staying, is $1+h\,u_t(z,z)$. Here $u_t(z,z)=-\sum_{x\ne z}u_t(x,z)\le0$, so this entry is non-negative only if $h\,\lvert u_t(z,z)\rvert\le1$.
+
+So the rate conditions alone are not enough. The step size must also be small enough.
+
+![One Euler step from the token "tea" with $h=0.2$, for the rates $u(\text{coffee},\text{tea})=2$ and $u(\text{milk},\text{tea})=0.5$. The velocity moves probability, not the token itself.](euler-step.png){fig-alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."}
+
+## The continuity equation
+
+In continuous space a velocity *generates* a path when the two satisfy the continuity equation $\dot p_t+\mathrm{div}(p_tu_t)=0$. The discrete version, for a single token, is
+
+$$\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$$
+
+It is also called the Kolmogorov forward equation.
+
+> **A velocity generates a path when it satisfies the rate conditions and the continuity equation.**
+
+::: {.callout-note collapse="true" title="Derivation from one Euler step"}
+Let $o(h)$ be a term with $o(h)/h\to0$ as $h\to0$. It collects what the one-step rule leaves out, such as jumping twice within one step.
+
+$$\begin{aligned}
+p_{t+h}(x)&=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
+&=\sum_z\big[\delta_z(x)+h\,u_t(x,z)+o(h)\big]\,p_t(z)\\
+&=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)+o(h)
+\end{aligned}$$
+
+Subtracting $p_t(x)$, dividing by $h$ and letting $h\to0$ gives the continuity equation.
+:::
+
+**Inflow minus outflow.** Split off the term $z=x$ and use the second rate condition in the form $u_t(x,x)=-\sum_{z\ne x}u_t(z,x)$:
+
+$$\dot p_t(x)=\sum_{z\ne x}\Big[\underbrace{u_t(x,z)\,p_t(z)}_{\text{flow }z\to x}-\underbrace{u_t(z,x)\,p_t(x)}_{\text{flow }x\to z}\Big]$$
+
+The product $j_t(z\to x)=u_t(x,z)\,p_t(z)$ is the probability **flux** from $z$ to $x$: the jump rate times the mass at $z$. The equation says that the mass at $x$ changes by its inflow minus its outflow, which is $\dot p_t=-\mathrm{div}(j_t)$ in discrete form. Part 3 uses this form.
+
+| | Continuous | Discrete |
+|:---|:---|:---|
+| Velocity | $u_t(x)\in\mathbb R^n$ | $u_t(\cdot,z)$, a vector over the vocabulary that sums to 0 |
+| Flux | $p_t(x)\,u_t(x)$ | $j_t(z\to x)=u_t(x,z)\,p_t(z)$ |
+| Continuity | $\dot p_t+\mathrm{div}(p_tu_t)=0$ | $\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$ |
+
+## What comes next
+
+We now have a path, the mixture path, and a test for whether a velocity generates a path. Two questions remain. Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data, which is unknown when we generate? [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) answers both.
+
+## References
+
+- J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
+- I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
+- Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le, *Flow Matching for Generative Modeling*, ICLR 2023.
+- X. Liu, C. Gong, Q. Liu, *Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow*, ICLR 2023.

@@ -1,0 +1,233 @@
+---
+title: "Discrete Flow Matching (Part 2)"
+subtitle: "The network only learns a denoiser"
+description: "The velocity of the mixture path is a known rate times the difference between a denoiser and the current token. So training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler's error is exactly 1/(2n) with n steps, and a corrector can repair it."
+author: "Jiwoo Shin"
+date: "2026-12-08T09:01:00+09:00"
+categories: [Research, Diffusion, Flow-Matching]
+image: "two-runs.png"
+image-alt: "Two sampling runs on two tokens: revealed at different steps they agree, revealed at the same step they can disagree"
+---
+
+In [Part 1](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/) discrete flow matching got its two ingredients: the mixture path, and the probability velocity with its continuity equation. Two questions were left:
+
+> Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data $x_1$, which is unknown when we generate?
+
+The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the **probability denoiser**, and this is what the network learns.
+
+A short reminder of the notation. Time runs from the source at $t=0$ to the data at $t=1$. Under the mixture path, each position has switched from its source token to its data token with probability $\kappa_t$. The velocity $u_t(x,z)$ is the rate of the jump from the current value $z$ to $x$, and it generates a path $p_t$ when $\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$.
+
+## The velocity when the data is known
+
+Look at one position, and assume its data token $x_1$ is known. The **conditional velocity** is
+
+$$u_t(x,z\mid x_1)=\frac{\dot\kappa_t}{1-\kappa_t}\big[\delta_{x_1}(x)-\delta_z(x)\big]$$
+
+It satisfies the rate conditions and generates the mixture path given $x_1$.
+
+::: {.callout-note collapse="true" title="Proof"}
+*Rate conditions.* For $x\ne z$ the entry is $\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0$, because $\dot\kappa_t\ge0$ and $1-\kappa_t>0$ for $t<1$. Summing over $x$ gives $\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0$.
+
+*Continuity equation.* Averaging the mixture path over $x_0$ gives the path given the data,
+
+$$p_t(x\mid x_1)=(1-\kappa_t)\,p_0(x\mid x_1)+\kappa_t\,\delta_{x_1}(x)$$
+
+where $p_0(x\mid x_1)$ is the distribution of the source token given the data. Differentiate in $t$:
+
+$$\begin{aligned}
+\dot p_t(x\mid x_1)&=\dot\kappa_t\big[\delta_{x_1}(x)-p_0(x\mid x_1)\big]\\
+&=\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-(1-\kappa_t)\,p_0(x\mid x_1)-\kappa_t\,\delta_{x_1}(x)\Big]\\
+&=\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-p_t(x\mid x_1)\Big]\\
+&=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\Big[\delta_{x_1}(x)-\delta_z(x)\Big]\,p_t(z\mid x_1)\\
+&=\sum_zu_t(x,z\mid x_1)\,p_t(z\mid x_1)
+\end{aligned}$$
+
+So the path given the data satisfies the continuity equation with the conditional velocity.
+:::
+
+**What it says.** Under the mixture path, switching from $x_0$ to $x_1$ happens once and is never undone. If the token has not switched ($z\ne x_1$), it jumps *straight to the data token* at rate $\dot\kappa_t/(1-\kappa_t)$, and nowhere else. This rate is the probability of switching now, given not switched yet. If the token has switched ($z=x_1$), the bracket is zero and it stays.
+
+## Averaging over the data gives the denoiser
+
+When we generate, $x_1$ is unknown. So we average the conditional velocity over $x_1$, given the current sequence $X_t$. Only the term $\delta_{x_1}(x)$ involves $x_1$, and its average is the probability that the data token at position $i$ is $x$. The result is the **marginal velocity**
+
+$$u_t^i(x,X_t)=\frac{\dot\kappa_t}{1-\kappa_t}\Big[p_{1\mid t}(x\mid X_t)-\delta_{X_t^i}(x)\Big],\qquad p_{1\mid t}(x\mid X_t)=\Pr(X_1^i=x\mid X_t)$$
+
+where $p_{1\mid t}$ is the **probability denoiser**. This velocity satisfies the rate conditions and generates the marginal path at position $i$.
+
+> **The scheduler is fixed in advance, so the denoiser $p_{1\mid t}$ is the only part of the velocity that the network has to learn.**
+
+::: {.callout-note collapse="true" title="Proof"}
+Fix a position $i$. Let $x_1$ be its data token and $z$ the current sequence, and write $\delta_z(x)$ for $\delta_{z^i}(x)$. Bayes' rule gives the posterior of $x_1$,
+
+$$\Pr(X_1^i=x_1\mid X_t=z)=\frac{p_t(z\mid x_1)\,\Pr(X_1^i=x_1)}{p_t(z)}$$
+
+Then
+
+$$\begin{aligned}
+\dot p_t^i(x)&=\sum_{x_1}\dot p_t^i(x\mid x_1)\,\Pr(X_1^i=x_1)\\
+&=\sum_{x_1}\sum_zu_t(x,z\mid x_1)\,p_t(z\mid x_1)\,\Pr(X_1^i=x_1)\\
+&=\sum_z\Big[\sum_{x_1}u_t(x,z\mid x_1)\,\Pr(X_1^i=x_1\mid X_t=z)\Big]\,p_t(z)\\
+&=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\Big[\sum_{x_1}\delta_{x_1}(x)\,\Pr(X_1^i=x_1\mid X_t=z)-\delta_z(x)\Big]\,p_t(z)\\
+&=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\big[p_{1\mid t}(x\mid z)-\delta_z(x)\big]\,p_t(z)\\
+&=\sum_zu_t^i(x,z)\,p_t(z)
+\end{aligned}$$
+
+The second line is the continuity equation given $x_1$, and the third is Bayes' rule. So the marginal path at position $i$ satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.
+:::
+
+**The same formula as continuous flow matching.** In continuous space, $X_t=(1-\kappa_t)X_0+\kappa_tX_1$ gives $\dot X_t=\frac{\dot\kappa_t}{1-\kappa_t}(X_1-X_t)$, and averaging over $X_1$ given $X_t$ gives
+
+$$u_t(X_t)=\frac{\dot\kappa_t}{1-\kappa_t}\big(\hat x_{1\mid t}(X_t)-X_t\big),\qquad\hat x_{1\mid t}(X_t)=\mathbb E[X_1\mid X_t]$$
+
+The discrete velocity is this formula with the predicted point $\hat x_{1\mid t}$ replaced by the predicted distribution $p_{1\mid t}$, and the point $X_t$ replaced by the one-hot vector $\delta_{X_t^i}$.
+
+## Training
+
+The network learns the denoiser with a cross-entropy loss. From $X_t$, built by the mixture path, it predicts the data token at every position:
+
+$$\mathcal L_{\mathrm{CE}}(\theta)=\mathbb E_{t,\,x_1,\,X_t}\Big[-\sum_i\log p^\theta_{1\mid t}(x_1^i\mid X_t)\Big]$$
+
+One training step, as a sketch with $\kappa_t=t$:
+
+```python
+x1 = sample_data()                        # N token ids from the data
+x0 = sample_source(N)                     # all [M], or N random tokens
+t = rng.random()                          # t ~ U(0, 1)
+
+from_data = rng.random(N) < t             # each position: data w.p. kappa_t
+xt = np.where(from_data, x1, x0)          # the mixture path
+
+logits = model(xt, t)                     # one row of logits per position
+loss = cross_entropy(logits, x1).sum()    # predict the data token everywhere
+```
+
+The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy with a weight on each $t$. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM does not need a likelihood, so it uses the plain cross-entropy. At every $t$ the cross-entropy is minimized by the true denoiser, so both losses have the same minimizer.
+
+## Sampling
+
+The sampler starts from a source sequence and takes $n$ Euler steps of size $h=1/n$ with the marginal velocity. One step at position $i$ is
+
+$$\begin{aligned}
+\delta_{X_t^i}+h\,u_t^i(\cdot,X_t)&=\delta_{X_t^i}+h\,\frac{\dot\kappa_t}{1-\kappa_t}\Big[p_{1\mid t}(\cdot\mid X_t)-\delta_{X_t^i}\Big]\\
+&=(1-\gamma)\,\delta_{X_t^i}+\gamma\,p_{1\mid t}(\cdot\mid X_t),\qquad\gamma=\frac{h\,\dot\kappa_t}{1-\kappa_t}
+\end{aligned}$$
+
+So a position is redrawn from the denoiser with probability $\gamma$, and otherwise it keeps its token. As a sketch, again with $\kappa_t=t$:
+
+```python
+x = sample_source(N)
+for k in range(n):
+    t = k / n
+    probs = softmax(model(x, t))          # the denoiser, one row per position
+    gamma = (1 / n) / (1 - t)             # h * kappa_dot / (1 - kappa)
+    jump = rng.random(N) < gamma          # which positions are redrawn
+    x = np.where(jump, sample_each_row(probs), x)
+```
+
+**The source decides which tokens can still change.** With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.
+
+## How much does a finite step cost?
+
+The Euler step updates all positions in parallel, from the same $X_t$. Within one step the positions are treated as independent. A small example shows what this costs.
+
+Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and $\kappa_t=t$, and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each. Any error therefore comes from the sampler.
+
+![Two sampling runs with $n=3$ steps. Time runs downward, and blue marks a token revealed in that step.](two-runs.png){fig-alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data." width=70%}
+
+If the positions are revealed in different steps, the later one copies the earlier one. If they are revealed in the same step, both guess independently and disagree with probability $1/2$.
+
+How often does the second case happen? At step $k$ (time $t=k/n$) a masked position is revealed with probability
+
+$$\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}$$
+
+A position is still masked at step $k$ with probability
+
+$$\prod_{l=0}^{k-1}(1-\gamma_l)=\prod_{l=0}^{k-1}\frac{n-l-1}{n-l}=\frac{n-k}{n}$$
+
+The two positions move independently, so
+
+$$P(\text{both revealed in the same step})=\sum_{k=0}^{n-1}\Big(\frac{n-k}{n}\cdot\frac{1}{n-k}\Big)^2=\sum_{k=0}^{n-1}\frac{1}{n^2}=\frac1n$$
+
+Half of these runs disagree:
+
+$$P(\text{AB or BA})=\frac12\cdot\frac1n=\frac{1}{2n}$$
+
+> **With an exact denoiser, the sampler still produces a pair that is never in the data with probability $1/(2n)$. The error shrinks in proportion to the step size.**
+
+The code checks this by simulation.
+
+```python
+import numpy as np
+
+M, A, B = 0, 1, 2                  # mask, and the two real tokens
+rng = np.random.default_rng(0)
+
+def mismatch(n_steps, n_samples=200_000):
+    x = np.full((n_samples, 2), M)   # every sample starts as "MM" (t = 0)
+    for k in range(n_steps):         # step k goes from t = k/n to t = (k+1)/n
+        gamma = 1.0 / (n_steps - k)  # gamma = h * kappa_dot / (1 - kappa)
+        new = x.copy()
+        for i in range(2):
+            other = x[:, 1 - i]      # the other position, read from x_t
+
+            # exact denoiser: copy the other token if it is revealed,
+            # otherwise A or B with probability 1/2 each
+            guess = np.where(other != M, other, rng.choice([A, B], n_samples))
+
+            # w.p. gamma a masked position is redrawn from the denoiser
+            jump = (x[:, i] == M) & (rng.random(n_samples) < gamma)
+            new[jump, i] = guess[jump]
+
+        x = new                      # both positions used the same x_t
+    return np.mean(x[:, 0] != x[:, 1])   # fraction of "AB" or "BA"
+
+for n in [1, 2, 4, 8, 16, 32]:
+    print(f"n = {n:2d} | mismatch (simulated) : {mismatch(n):.4f}"
+          f" | 1/(2n) : {1 / (2 * n):.4f}")
+```
+
+```text
+n =  1 | mismatch (simulated) : 0.5017 | 1/(2n) : 0.5000
+n =  2 | mismatch (simulated) : 0.2513 | 1/(2n) : 0.2500
+n =  4 | mismatch (simulated) : 0.1248 | 1/(2n) : 0.1250
+n =  8 | mismatch (simulated) : 0.0624 | 1/(2n) : 0.0625
+n = 16 | mismatch (simulated) : 0.0309 | 1/(2n) : 0.0312
+n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156
+```
+
+![The probability that the two tokens disagree, against the number of Euler steps.](mismatch.png){fig-alt="Log-log plot: simulated points for n from 1 to 32 lie on the line 1/(2n)" width=60%}
+
+## Repairing errors with a corrector
+
+With a mask source, the sampler cannot repair such an error: a revealed token is never changed again. The lecture presents one remedy, the *corrector* of [Campbell et al. (2022)](https://arxiv.org/abs/2205.14987).
+
+For this section only, I use the notation of that paper. Time runs in the noising direction, $q_t$ is the distribution at time $t$, and a rate carries the current state first: $R_t(x,y)$ is the noising rate of the jump $x\to y$, and $\hat R_t(x,y)$ is the rate of the same jump in the generating process. After a sampling step, the corrector takes extra steps at the same $t$ with the sum of the two rates:
+
+$$R_t^c=R_t+\hat R_t$$
+
+> **$q_t$ is a stationary distribution of the corrector rate: $\sum_xq_t(x)\,R_t^c(x,y)=0$ for every $y$.**
+
+::: {.callout-note collapse="true" title="Proof"}
+The noising process satisfies the continuity equation $\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)$. The generating rate is $\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)$ for $x\ne y$, with $\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)$ (Campbell et al., 2022, Proposition 1). Then
+
+$$\begin{aligned}
+\sum_xq_t(x)\,\hat R_t(x,y)&=\sum_{x\ne y}q_t(y)\,R_t(y,x)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
+&=-q_t(y)\,R_t(y,y)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
+&=-\partial_tq_t(y)
+\end{aligned}$$
+
+The second line holds because row $y$ of $R_t$ sums to 0. Adding the continuity equation gives $\sum_xq_t(x)\,R_t^c(x,y)=\partial_tq_t(y)-\partial_tq_t(y)=0$.
+:::
+
+The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time $t$ unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.
+
+## What comes next
+
+The marginal velocity is *a* velocity that generates the mixture path. It is not the only one, because many velocities generate the same path. [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which one is the best, and finds a closed form that works for any path.
+
+## References
+
+- J. C. Ye, *AI618: Generative Models and Unsupervised Learning*, lecture slides on discrete diffusion, KAIST, 2026.
+- I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, *Discrete Flow Matching*, NeurIPS 2024.
+- A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, *A Continuous Time Framework for Discrete Denoising Models*, NeurIPS 2022.
