@@ -40,7 +40,7 @@ $$u_t(x,z\mid x_1)=\frac{\dot\kappa_t}{1-\kappa_t}\big[\delta_{x_1}(x)-\delta_z(
 It satisfies the rate conditions and generates the mixture path given $x_1$.
 
 ::: {.callout-note collapse="true" title="Proof"}
-*Rate conditions.* For $x\ne z$ the entry is $\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0$, because $\dot\kappa_t\ge0$ and $1-\kappa_t>0$ for $t<1$. Summing over $x$ gives $\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0$.
+*Rate conditions.* For $x\ne z$ the entry is $\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0$, because $\dot\kappa_t\ge0$ and we assume $\kappa_t<1$ for $t<1$. Summing over $x$ gives $\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0$.
 
 *Continuity equation.* Averaging the mixture path over $x_0$ gives the path given the data,
 
@@ -59,7 +59,7 @@ $$\begin{aligned}
 So the path given the data satisfies the continuity equation with the conditional velocity.
 :::
 
-**What it says.** Under the mixture path, switching from $x_0$ to $x_1$ happens once and is never undone. If the token has not switched ($z\ne x_1$), it jumps *straight to the data token* at rate $\dot\kappa_t/(1-\kappa_t)$, and nowhere else. This rate is the probability of switching now, given not switched yet. If the token has switched ($z=x_1$), the bracket is zero and it stays.
+**What it says.** Under the mixture path, switching from $x_0$ to $x_1$ happens once and is never undone. If the current token is not the data token ($z\ne x_1$), it has not switched yet, and it jumps *straight to the data token* at rate $\dot\kappa_t/(1-\kappa_t)$, and nowhere else. This rate is the probability per unit time of switching now, given not switched yet. If $z=x_1$, the bracket is zero and the token stays.
 
 ## Averaging over the data gives the denoiser
 
@@ -87,7 +87,9 @@ $$\begin{aligned}
 &=\sum_zu_t^i(x,z)\,p_t(z)
 \end{aligned}$$
 
-The second line is the continuity equation given $x_1$, and the third is Bayes' rule. So the marginal path at position $i$ satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.
+The second line is the continuity equation given $x_1$. There $z$ was one token and here it is the whole sequence, but the conditional velocity depends on $z$ only through $z^i$, so the sum over the other positions changes nothing. The third line is Bayes' rule. So the marginal path at position $i$ satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.
+
+This is the statement for one position. For the path of the whole sequence the argument is the same, but it conditions on the pair $(x_0,x_1)$, under which the positions are independent (Gat et al., 2024).
 :::
 
 **The same formula as continuous flow matching.** In continuous space, $X_t=(1-\kappa_t)X_0+\kappa_tX_1$ gives $\dot X_t=\frac{\dot\kappa_t}{1-\kappa_t}(X_1-X_t)$, and averaging over $X_1$ given $X_t$ gives
@@ -116,7 +118,7 @@ logits = model(xt, t)                     # one row of logits per position
 loss = cross_entropy(logits, x1).sum()    # predict the data token everywhere
 ```
 
-The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy with a weight on each $t$. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM does not need a likelihood, so it uses the plain cross-entropy. At every $t$ the cross-entropy is minimized by the true denoiser, so both losses have the same minimizer.
+The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy on the masked positions with a weight on each $t$. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM only needs the denoiser, so it uses the plain cross-entropy. At every $t$ the cross-entropy is minimized by the true denoiser, so with enough capacity both losses have the same minimizer.
 
 ## Sampling
 
@@ -127,7 +129,7 @@ $$\begin{aligned}
 &=(1-\gamma)\,\delta_{X_t^i}+\gamma\,p_{1\mid t}(\cdot\mid X_t),\qquad\gamma=\frac{h\,\dot\kappa_t}{1-\kappa_t}
 \end{aligned}$$
 
-So a position is redrawn from the denoiser with probability $\gamma$, and otherwise it keeps its token. As a sketch, again with $\kappa_t=t$:
+So a position is redrawn from the denoiser with probability $\gamma$, and otherwise it keeps its token. This needs $\gamma\le1$, which always holds for $\kappa_t=t$. As a sketch with this scheduler:
 
 ```python
 x = sample_source(N)
@@ -139,11 +141,13 @@ for k in range(n):
     x = np.where(jump, sample_each_row(probs), x)
 ```
 
-**The source decides which tokens can still change.** With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.
+**The source decides which tokens can still change.** With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. So with an exact denoiser revealed tokens are simply copied, and a learned network is made to copy them. For $\kappa_t=t$ this is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.
 
 ## An exact denoiser is not enough
 
-The denoiser gives one distribution per position, $p_{1\mid t}(x^i\mid X_t)$. The Euler step updates all positions in parallel from the same $X_t$, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.
+The denoiser gives one distribution per position, $p_{1\mid t}(x^i\mid X_t)$. The Euler step updates all positions in parallel from the same $X_t$, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other.
+
+This is an error of the finite time step, not of the network. In continuous time two positions never jump at the same instant, and the exact velocity generates the path exactly. A finite step lets several positions jump from the same $X_t$, and the denoiser gives one distribution per position, not their joint distribution. So the error remains when the denoiser is exact.
 
 A small example makes this concrete. Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each.
 
@@ -182,7 +186,7 @@ $$R_t^c=R_t+\hat R_t$$
 > **$q_t$ is a stationary distribution of the corrector rate: $\sum_xq_t(x)\,R_t^c(x,y)=0$ for every $y$.**
 
 ::: {.callout-note collapse="true" title="Proof"}
-The noising process satisfies the continuity equation $\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)$. The generating rate is $\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)$ for $x\ne y$, with $\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)$ (Campbell et al., 2022, Proposition 1). Then
+The noising process satisfies the continuity equation $\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)$. The generating rate is $\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)$ for $x\ne y$ and $q_t(x)>0$, with $\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)$ (Campbell et al., 2022, Proposition 1). Then
 
 $$\begin{aligned}
 \sum_xq_t(x)\,\hat R_t(x,y)&=\sum_{x\ne y}q_t(y)\,R_t(y,x)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
@@ -193,13 +197,13 @@ $$\begin{aligned}
 The second line holds because row $y$ of $R_t$ sums to 0. Adding the continuity equation gives $\sum_xq_t(x)\,R_t^c(x,y)=\partial_tq_t(y)-\partial_tq_t(y)=0$.
 :::
 
-The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time $t$ unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.
+The noising rate adds noise and the generating rate removes it at the same speed. So the corrector does not change the correct distribution $q_t$. When the samples have drifted away from $q_t$, corrector steps move their distribution back toward it, as in MCMC: a wrong token can be masked again and then predicted again. With a learned rate this holds only approximately. Each corrector step costs one more network call.
 
-**The flow view.** The same idea appears in discrete flow models ([Campbell et al., 2024](https://arxiv.org/abs/2402.04997)). Take a rate $R_t^*$ that generates $p_t$, and add a rate $R_t^{\mathrm{DB}}$ that is in *detailed balance* with $p_t$:
+**The flow view.** The same idea appears in discrete flow models ([Campbell et al., 2024](https://arxiv.org/abs/2402.04997)). There time runs from noise to data again, and $R_t(i,j)$ is still the rate of the jump $i\to j$. Take a rate $R_t^*$ that generates $p_t$, and add a rate $R_t^{\mathrm{DB}}$ that is in *detailed balance* with $p_t$:
 
 $$R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)$$
 
-Here $i$ and $j$ are states. The rate $R_t^\eta$ still generates $p_t$ for every $\eta$, and $\eta$ sets how much extra randomness the sampler has for revising tokens.
+Here $i$ and $j$ are states. The paper states detailed balance for the path given $x_1$; averaging over $x_1$ gives this form. The rate $R_t^\eta$ still generates $p_t$ for every $\eta$, and $\eta$ sets how much extra randomness the sampler has for revising tokens.
 
 ::: {.callout-note collapse="true" title="Proof"}
 $R_t^{\mathrm{DB}}$ moves mass but leaves $p_t$ unchanged:
@@ -213,7 +217,7 @@ The first step is detailed balance, and the second holds because each row of a r
 
 - **With the data known, the velocity is simple.** A token that has not switched yet jumps straight to its data token, at rate $\dot\kappa_t/(1-\kappa_t)$.
 - **With the data unknown, the denoiser takes its place.** The marginal velocity is the same formula with $p_{1\mid t}$ in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.
-- **The sampler is not exact, even when the denoiser is.** Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token without changing the distribution.
+- **The sampler is not exact, even when the denoiser is.** Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token while keeping the correct distribution stationary.
 
 ## What comes next
 

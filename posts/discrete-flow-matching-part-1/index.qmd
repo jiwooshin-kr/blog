@@ -1,7 +1,7 @@
 ---
 title: "Discrete Flow Matching Part 1: Mixture Path and Probability Velocity"
 subtitle: "How do you flow when a token can only jump? Move probability, not points."
-description: "Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs."
+description: "Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs."
 author: "Jiwoo Shin"
 date: "2026-12-08T09:00:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]
@@ -21,9 +21,9 @@ format:
         \usepackage{amsthm}
 ---
 
-Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?
+Flow matching made continuous generative models simpler. We pick any source distribution, connect each source sample to a data sample by a straight line, and learn the average velocity of the lines that pass through each point. Can we do the same for text?
 
-The difficulty is that a token is not a point in space. We cannot average "tea" and "coffee", and we cannot move "tea" a little toward "coffee". A token can only stay or jump.
+The difficulty is that tokens live in a discrete set, not in a continuous space. There is nothing between "tea" and "coffee": their average is not a token, and we cannot move "tea" a little toward "coffee". A token can only stay or jump.
 
 Discrete Flow Matching (DFM, [Gat et al., 2024](https://arxiv.org/abs/2407.15595)) keeps the idea of flow matching and changes two formulas:
 
@@ -43,17 +43,17 @@ I wrote these three posts while taking AI618 (Generative Models and Unsupervised
 
 It helps to recall first what flows changed in continuous space, because discrete flow matching makes the same change for tokens.
 
-![Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by running it in reverse. Figure 1 of Song et al. (2021).](song2021-fig1.png){fig-alt="Data on the left is turned into noise on the right by a forward SDE, and a reverse SDE turns noise back into data"}
+![Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by solving the reverse equation, which needs the score. Figure 1 of Song et al. (2021).](song2021-fig1.png){fig-alt="Data on the left is turned into noise on the right by a forward SDE, and a reverse SDE turns noise back into data"}
 
-A continuous *diffusion* model ([Song et al., 2021](https://arxiv.org/abs/2011.13456)) starts from a forward process that turns data into noise. We must choose two things for it. The first is *how* noise is added at each time, set by $g(t)$ in the forward equation $\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w$. The second is *where* the process ends: a horizon $T$ large enough that $p_T$ is close to a prior we can sample.
+A continuous *diffusion* model ([Song et al., 2021](https://arxiv.org/abs/2011.13456)) starts from a forward process that turns data into noise. We must choose two things for it. The first is *how* noise is added at each time, set by the drift $\mathbf f$ and the noise scale $g(t)$ in the forward equation $\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w$. The second is *where* the process ends: a horizon $T$ large enough that $p_T$ is close to a prior we can sample.
 
 ![Continuous flow. Left: linear interpolation between samples of two distributions. Right: the flow it induces. Panels (a) and (b) of Figure 2 of Liu et al. (2023).](liu2023-fig2ab.png){fig-alt="Left: straight lines connecting samples of two distributions, crossing each other. Right: the paths of the induced flow, which do not cross" width=75%}
 
-A continuous *flow* model ([Lipman et al., 2023](https://arxiv.org/abs/2210.02747); [Liu et al., 2023](https://arxiv.org/abs/2209.03003)) needs neither. We choose any source distribution, draw a source sample $X_0$ and a data sample $X_1$, and *define* the states in between by interpolation:
+A continuous *flow* model ([Lipman et al., 2023](https://arxiv.org/abs/2210.02747); [Liu et al., 2023](https://arxiv.org/abs/2209.03003)) needs no forward process. We choose a source distribution, which Liu et al. allow to be arbitrary, and the path reaches it exactly at $t=0$. We draw a source sample $X_0$ and a data sample $X_1$, and *define* the states in between by interpolation:
 
 $$X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0$$
 
-The distributions $p_t$ of $X_t$ form the **probability path**, and the field $u_t$ that moves samples along it is the **velocity**. The model learns the velocity and samples by integrating $\dot X_t=u_t(X_t)$ from $t=0$ to $t=1$.
+The distributions $p_t$ of $X_t$ form the **probability path**. The **velocity** is the field $u_t(x)=\mathbb E[X_1-X_0\mid X_t=x]$, the average of $x_1-x_0$ over all pairs whose line passes through $x$ at time $t$. The model learns this field and samples by integrating $\dot X_t=u_t(X_t)$ from $t=0$ to $t=1$.
 
 So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so $\dot X_t$ is not defined either.
 
@@ -68,7 +68,7 @@ I follow the notation of the DFM paper.
 
 ## The mixture path
 
-The first ingredient is the path. Two tokens cannot be averaged, but a position can choose between them. At time $t$, each position takes its data value with probability $\kappa_t$ and keeps its source value otherwise. The **scheduler** $\kappa_t$ is non-decreasing with $\kappa_0=0$ and $\kappa_1=1$. Given a source sequence $x_0$ and a data sequence $x_1$, the path at position $i$ is
+The first ingredient is the path. The average of two tokens is not a token, but a position can choose between them. At time $t$, each position takes its data value with probability $\kappa_t$ and keeps its source value otherwise. The **scheduler** $\kappa_t$ is non-decreasing with $\kappa_0=0$ and $\kappa_1=1$. Given a source sequence $x_0$ and a data sequence $x_1$, the path at position $i$ is
 
 $$p_t(x^i\mid x_0,x_1)=(1-\kappa_t)\,\delta_{x_0^i}(x^i)+\kappa_t\,\delta_{x_1^i}(x^i)$$
 
@@ -104,7 +104,7 @@ A token cannot move by a small amount. What can change by an amount proportional
 
 $$X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^i(\cdot,X_t)$$
 
-The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds $h$ times the **probability velocity** $u_t^i(\cdot,X_t)$. Its entry $u_t^i(x^i,z)$ is the rate at which position $i$ jumps from its current value $z^i$ to $x^i$, given the current sequence $z$. Note the order: the target comes first.
+The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds $h$ times the **probability velocity** $u_t^i(\cdot,X_t)$. Its entry $u_t^i(x^i,z)$ is the rate at which position $i$ jumps from its current value $z^i$ to $x^i$, given the current sequence $z$. Note the order: the target comes first. All positions are updated in the same step, each drawn independently given $X_t$.
 
 When only one position is involved, I drop the superscript and write $u_t(x,z)$ for the rate of the jump from $z$ to $x$.
 
@@ -121,7 +121,7 @@ So the rate conditions alone are not enough. The step size must also be small en
 
 ## The continuity equation
 
-The Euler step tells us how one token moves. When does a velocity produce the path we chose? In continuous space a velocity *generates* a path when the two satisfy the continuity equation $\dot p_t+\mathrm{div}(p_tu_t)=0$. The discrete version, for a single token, is
+The Euler step tells us how one token moves. When does a velocity produce the path we chose? We say that $u_t$ *generates* $p_t$ if one Euler step from $X_t\sim p_t$ gives $X_{t+h}\sim p_{t+h}$, up to an error $o(h)$ that vanishes faster than $h$. In continuous space this holds when the two satisfy the continuity equation $\dot p_t+\mathrm{div}(p_tu_t)=0$. The discrete version, for a single token, is
 
 $$\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$$
 
@@ -129,16 +129,16 @@ It is also called the Kolmogorov forward equation.
 
 > **A velocity generates a path when it satisfies the rate conditions and the continuity equation.**
 
-::: {.callout-note collapse="true" title="Derivation from one Euler step"}
-Let $o(h)$ be a term with $o(h)/h\to0$ as $h\to0$. It collects what the one-step rule leaves out, such as jumping twice within one step.
+::: {.callout-note collapse="true" title="Proof"}
+Let $X_t\sim p_t$ and take one Euler step. The rate conditions make the step a probability distribution when $h$ is small. The distribution after the step is
 
 $$\begin{aligned}
-p_{t+h}(x)&=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
-&=\sum_z\big[\delta_z(x)+h\,u_t(x,z)+o(h)\big]\,p_t(z)\\
-&=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)+o(h)
+\sum_z\big[\delta_z(x)+h\,u_t(x,z)\big]\,p_t(z)&=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)\\
+&=p_t(x)+h\,\dot p_t(x)\\
+&=p_{t+h}(x)+o(h)
 \end{aligned}$$
 
-Subtracting $p_t(x)$, dividing by $h$ and letting $h\to0$ gives the continuity equation.
+The second line is the continuity equation, and the third is the definition of the derivative.
 :::
 
 **Inflow minus outflow.** Split off the term $z=x$ and use the second rate condition in the form $u_t(x,x)=-\sum_{z\ne x}u_t(z,x)$:
@@ -157,7 +157,7 @@ The product $j_t(z\to x)=u_t(x,z)\,p_t(z)$ is the probability **flux** from $z$ 
 
 - **A token cannot be interpolated, so each position picks an endpoint.** Under the mixture path, a position holds its data token with probability $\kappa_t$ and its source token otherwise.
 - **A token cannot move a little, so the velocity moves probability.** The probability velocity is a set of jump rates. One Euler step adds $h$ times these rates to the one-hot vector of the current token.
-- **The continuity equation is the test.** A velocity generates a path when it satisfies the rate conditions and the mass at every token value changes by its inflow minus its outflow.
+- **The continuity equation is the test.** A velocity generates a path when it satisfies the rate conditions and, at every token value, the rate of change of $p_t$ equals the inflow minus the outflow that the velocity produces.
 
 ## What comes next
 
