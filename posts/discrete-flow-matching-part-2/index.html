@@ -420,6 +420,7 @@ window.Quarto = {
   <li><a href="#averaging-over-the-data-gives-the-denoiser" id="toc-averaging-over-the-data-gives-the-denoiser" class="nav-link" data-scroll-target="#averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</a></li>
   <li><a href="#training" id="toc-training" class="nav-link" data-scroll-target="#training">Training</a></li>
   <li><a href="#sampling" id="toc-sampling" class="nav-link" data-scroll-target="#sampling">Sampling</a></li>
+  <li><a href="#connections-to-ctmc-diffusion" id="toc-connections-to-ctmc-diffusion" class="nav-link" data-scroll-target="#connections-to-ctmc-diffusion">Connections to CTMC diffusion</a></li>
   <li><a href="#an-exact-denoiser-is-not-enough" id="toc-an-exact-denoiser-is-not-enough" class="nav-link" data-scroll-target="#an-exact-denoiser-is-not-enough">An exact denoiser is not enough</a></li>
   <li><a href="#repairing-errors-with-a-corrector" id="toc-repairing-errors-with-a-corrector" class="nav-link" data-scroll-target="#repairing-errors-with-a-corrector">Repairing errors with a corrector</a></li>
   <li><a href="#takeaways" id="toc-takeaways" class="nav-link" data-scroll-target="#takeaways">Takeaways</a></li>
@@ -440,7 +441,7 @@ window.Quarto = {
 <p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <span class="math inline">\(x_1\)</span>, which is unknown when we generate?</p>
 </blockquote>
 <p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns. Training and sampling then take a few lines each.</p>
-<p>The second half of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.</p>
+<p>A short section then connects the result to discrete diffusion, which reaches the same sampler from the other side. The last part of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.</p>
 <p>A short reminder of the notation. Time runs from the source at <span class="math inline">\(t=0\)</span> to the data at <span class="math inline">\(t=1\)</span>. Under the mixture path, each position has switched from its source token to its data token with probability <span class="math inline">\(\kappa_t\)</span>. The velocity <span class="math inline">\(u_t(x,z)\)</span> is the rate of the jump from the current value <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>, and it generates a path <span class="math inline">\(p_t\)</span> when <span class="math inline">\(\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\)</span>.</p>
 <section id="the-velocity-when-the-data-is-known" class="level2">
 <h2 class="anchored" data-anchor-id="the-velocity-when-the-data-is-known">The velocity when the data is known</h2>
@@ -549,6 +550,79 @@ window.Quarto = {
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. So with an exact denoiser revealed tokens are simply copied, and a learned network is made to copy them. For <span class="math inline">\(\kappa_t=t\)</span> this is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
 </section>
+<section id="connections-to-ctmc-diffusion" class="level2">
+<h2 class="anchored" data-anchor-id="connections-to-ctmc-diffusion">Connections to CTMC diffusion</h2>
+<p>Discrete diffusion models reach the same sampler from the other side. The connection has two steps.</p>
+<p><strong>The velocity is a rate matrix.</strong> A continuous-time Markov chain (CTMC) is described by a rate matrix <span class="math inline">\(Q_t\)</span>, where <span class="math inline">\(Q_t(z,x)\)</span> is the rate of the jump <span class="math inline">\(z\to x\)</span>. The probability velocity is this matrix with the indices swapped, <span class="math inline">\(u_t(x,z)=Q_t(z,x)\)</span>, and the continuity equation <span class="math inline">\(\dot p_t(x)=\sum_zp_t(z)\,Q_t(z,x)\)</span> is the Kolmogorov forward equation of the chain. So the sampler above simulates a CTMC.</p>
+<p><strong>The reverse rate needs a ratio.</strong> Diffusion models choose a noising CTMC first and generate with its time reversal. Write <span class="math inline">\(R_t(y,x)\)</span> for the noising rate of the jump <span class="math inline">\(y\to x\)</span>. The reversal jumps from <span class="math inline">\(x\)</span> to <span class="math inline">\(y\)</span> at the rate</p>
+<p><span class="math display">\[\hat R_t(x,y)=R_t(y,x)\,\frac{p_t(y)}{p_t(x)}\qquad(y\ne x)\]</span></p>
+<p>(<a href="https://arxiv.org/abs/2205.14987">Campbell et al., 2022</a>). The noising rate is designed, so it is known. The ratio depends on the data. SEDD (<a href="https://arxiv.org/abs/2310.16834">Lou et al., 2024</a>) trains the network to output these ratios, which it calls the concrete score.</p>
+<p><strong>The ratio needs only the denoiser.</strong> For one token, the ratio is an average of a known ratio over the denoiser:</p>
+<p><span class="math display">\[\frac{p_t(y)}{p_t(x)}=\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\;p_{1\mid t}(x_1\mid x)\]</span></p>
+<p>The first factor comes from the noising process alone. For a sequence, <span class="math inline">\(y\)</span> differs from <span class="math inline">\(x\)</span> at one position, and the noising process acts on each position separately. So the same formula holds with the denoiser of that position, <span class="math inline">\(p_{1\mid t}(x_1^i\mid X_t)\)</span>.</p>
+<blockquote class="blockquote">
+<p><strong>The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><em>The ratio.</em> Assume <span class="math inline">\(p_t(x\mid x_1)&gt;0\)</span> for every data token <span class="math inline">\(x_1\)</span>. Bayes’ rule gives <span class="math inline">\(\Pr(X_1=x_1)=p_{1\mid t}(x_1\mid x)\,p_t(x)/p_t(x\mid x_1)\)</span>. Then</p>
+<p><span class="math display">\[p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)\]</span></p>
+<p>and dividing by <span class="math inline">\(p_t(x)\)</span> gives the formula.</p>
+<p><em>The mask source.</em> Read the mixture path backward in time. A position holds its data token with probability <span class="math inline">\(\kappa_t\)</span>, so going backward a data token is masked at rate <span class="math inline">\(\dot\kappa_t/\kappa_t\)</span>. This is the noising process: <span class="math inline">\(R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t\)</span> for every token <span class="math inline">\(y\)</span>, and all other rates are 0. Given <span class="math inline">\(x_1\)</span>, a position is <span class="math inline">\(x_1\)</span> with probability <span class="math inline">\(\kappa_t\)</span> and <span class="math inline">\(\mathrm{M}\)</span> with probability <span class="math inline">\(1-\kappa_t\)</span>. For <span class="math inline">\(x=\mathrm{M}\)</span> the assumption holds, and</p>
+<p><span class="math display">\[\frac{p_t(y)}{p_t(\mathrm{M})}=\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M}),\qquad\hat R_t(\mathrm{M},y)=\frac{\dot\kappa_t}{\kappa_t}\cdot\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})=\frac{\dot\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})\]</span></p>
+<p>This is the marginal velocity <span class="math inline">\(u_t(y,\mathrm{M})\)</span>. From a revealed token the reverse rate is 0, because no noising jump ends at a token. This matches the zero velocity at revealed positions.</p>
+</div>
+</div>
+</div>
+<p>So learning the ratio and learning the denoiser are two ways to write the same rate. Earlier work differs in where it starts and in what the network outputs:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Starts from</th>
+<th style="text-align: left;">The network learns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">D3PM (<a href="https://arxiv.org/abs/2107.03006">Austin et al., 2021</a>)</td>
+<td style="text-align: left;">a noising chain in discrete time</td>
+<td style="text-align: left;">the denoiser, with an ELBO</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="https://arxiv.org/abs/2205.14987">Campbell et al.&nbsp;(2022)</a></td>
+<td style="text-align: left;">a noising CTMC and its reversal</td>
+<td style="text-align: left;">the denoiser, with a continuous-time ELBO</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SEDD (<a href="https://arxiv.org/abs/2310.16834">Lou et al., 2024</a>)</td>
+<td style="text-align: left;">the same reversal</td>
+<td style="text-align: left;">the ratios, with a score entropy loss</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MDLM (<a href="https://arxiv.org/abs/2406.07524">Sahoo et al., 2024</a>), RADD (<a href="https://arxiv.org/abs/2406.03736">Ou et al., 2024</a>)</td>
+<td style="text-align: left;">mask noising</td>
+<td style="text-align: left;">the denoiser, with a weighted cross-entropy</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">DFM (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>)</td>
+<td style="text-align: left;">a path, with any source and scheduler</td>
+<td style="text-align: left;">the denoiser, with a plain cross-entropy</td>
+</tr>
+</tbody>
+</table>
+<p>What DFM changes is the starting point. A diffusion model picks a noising process and has to reverse it. DFM picks the path, and any velocity that satisfies the continuity equation will do. With a mask source the two give the same sampler. But the path view also allows other sources, and, as Part 3 shows, other velocities and other paths.</p>
+</section>
 <section id="an-exact-denoiser-is-not-enough" class="level2">
 <h2 class="anchored" data-anchor-id="an-exact-denoiser-is-not-enough">An exact denoiser is not enough</h2>
 <p>The denoiser gives one distribution per position, <span class="math inline">\(p_{1\mid t}(x^i\mid X_t)\)</span>. The Euler step updates all positions in parallel from the same <span class="math inline">\(X_t\)</span>, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other.</p>
@@ -566,7 +640,7 @@ window.Quarto = {
 </blockquote>
 <p>Smaller steps make this rarer, because fewer positions are revealed in the same step. But more steps cost more network calls.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="How often does it happen in this example?">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -575,7 +649,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Take <span class="math inline">\(\kappa_t=t\)</span> and <span class="math inline">\(n\)</span> steps. At step <span class="math inline">\(k\)</span> (time <span class="math inline">\(t=k/n\)</span>) a masked position is revealed with probability</p>
 <p><span class="math display">\[\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}\]</span></p>
@@ -597,7 +671,7 @@ window.Quarto = {
 <p><strong><span class="math inline">\(q_t\)</span> is a stationary distribution of the corrector rate: <span class="math inline">\(\sum_xq_t(x)\,R_t^c(x,y)=0\)</span> for every <span class="math inline">\(y\)</span>.</strong></p>
 </blockquote>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -606,7 +680,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span> and <span class="math inline">\(q_t(x)&gt;0\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
 <p><span class="math display">\[\begin{aligned}
@@ -623,7 +697,7 @@ window.Quarto = {
 <p><span class="math display">\[R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)\]</span></p>
 <p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The paper states detailed balance for the path given <span class="math inline">\(x_1\)</span>; averaging over <span class="math inline">\(x_1\)</span> gives this form. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -632,7 +706,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><span class="math inline">\(R_t^{\mathrm{DB}}\)</span> moves mass but leaves <span class="math inline">\(p_t\)</span> unchanged:</p>
 <p><span class="math display">\[\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0\]</span></p>
@@ -646,6 +720,7 @@ window.Quarto = {
 <ul>
 <li><strong>With the data known, the velocity is simple.</strong> A token that has not switched yet jumps straight to its data token, at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>.</li>
 <li><strong>With the data unknown, the denoiser takes its place.</strong> The marginal velocity is the same formula with <span class="math inline">\(p_{1\mid t}\)</span> in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.</li>
+<li><strong>Diffusion reaches the same rate.</strong> The velocity is the rate matrix of a CTMC. The reverse rate of a noising process needs a probability ratio, and the ratio needs only the denoiser.</li>
 <li><strong>The sampler is not exact, even when the denoiser is.</strong> Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token while keeping the correct distribution stationary.</li>
 </ul>
 </section>
@@ -659,6 +734,10 @@ window.Quarto = {
 <li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
 <li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
 <li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+<li>J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, <em>Structured Denoising Diffusion Models in Discrete State-Spaces</em>, NeurIPS 2021.</li>
+<li>A. Lou, C. Meng, S. Ermon, <em>Discrete Diffusion Modeling by Estimating the Ratios of the Data Distribution</em>, ICML 2024.</li>
+<li>S. S. Sahoo, M. Arriola, Y. Schiff, A. Gokaslan, E. Marroquin, J. T. Chiu, A. Rush, V. Kuleshov, <em>Simple and Effective Masked Diffusion Language Models</em>, NeurIPS 2024.</li>
+<li>J. Ou, S. Nie, K. Xue, F. Zhu, J. Sun, Z. Li, C. Li, <em>Your Absorbing Discrete Diffusion Secretly Models the Conditional Distributions of Clean Data</em>, ICLR 2025.</li>
 <li>A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, <em>Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design</em>, ICML 2024.</li>
 </ul>
 

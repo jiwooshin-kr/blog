@@ -502,6 +502,7 @@ window.Quarto = {
 <li><strong>The entries are non-negative.</strong> For <span class="math inline">\(x\ne z\)</span> the entry is <span class="math inline">\(h\,u_t(x,z)\ge0\)</span>, by the first condition. The entry at <span class="math inline">\(x=z\)</span>, the probability of staying, is <span class="math inline">\(1+h\,u_t(z,z)\)</span>. Here <span class="math inline">\(u_t(z,z)=-\sum_{x\ne z}u_t(x,z)\le0\)</span>, so this entry is non-negative only if <span class="math inline">\(h\,\lvert u_t(z,z)\rvert\le1\)</span>.</li>
 </ul>
 <p>So the rate conditions alone are not enough. The step size must also be small enough.</p>
+<p><strong>A rate matrix.</strong> These are the conditions on the rate matrix of a continuous-time Markov chain (CTMC): non-negative off-diagonal entries, and rows that sum to 0. If <span class="math inline">\(Q_t(z,x)\)</span> is the rate of the jump <span class="math inline">\(z\to x\)</span>, then <span class="math inline">\(u_t(x,z)=Q_t(z,x)\)</span>. So the probability velocity is a rate matrix with the indices swapped, and sampling with it simulates a CTMC. Part 2 uses this to connect DFM to discrete diffusion.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="euler-step.png" class="img-fluid figure-img" alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."></p>

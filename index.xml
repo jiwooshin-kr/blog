@@ -391,7 +391,7 @@ c = 0.2
 <p>Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data <img src="https://latex.codecogs.com/png.latex?x_1">, which is unknown when we generate?</p>
 </blockquote>
 <p>The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the <strong>probability denoiser</strong>, and this is what the network learns. Training and sampling then take a few lines each.</p>
-<p>The second half of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.</p>
+<p>A short section then connects the result to discrete diffusion, which reaches the same sampler from the other side. The last part of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.</p>
 <p>A short reminder of the notation. Time runs from the source at <img src="https://latex.codecogs.com/png.latex?t=0"> to the data at <img src="https://latex.codecogs.com/png.latex?t=1">. Under the mixture path, each position has switched from its source token to its data token with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t">. The velocity <img src="https://latex.codecogs.com/png.latex?u_t(x,z)"> is the rate of the jump from the current value <img src="https://latex.codecogs.com/png.latex?z"> to <img src="https://latex.codecogs.com/png.latex?x">, and it generates a path <img src="https://latex.codecogs.com/png.latex?p_t"> when <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_zu_t(x,z)%5C,p_t(z)">.</p>
 <section id="the-velocity-when-the-data-is-known" class="level2">
 <h2 class="anchored" data-anchor-id="the-velocity-when-the-data-is-known">The velocity when the data is known</h2>
@@ -556,6 +556,79 @@ background-color: null;
 font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div></div>
 <p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. So with an exact denoiser revealed tokens are simply copied, and a learned network is made to copy them. For <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t"> this is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
 </section>
+<section id="connections-to-ctmc-diffusion" class="level2">
+<h2 class="anchored" data-anchor-id="connections-to-ctmc-diffusion">Connections to CTMC diffusion</h2>
+<p>Discrete diffusion models reach the same sampler from the other side. The connection has two steps.</p>
+<p><strong>The velocity is a rate matrix.</strong> A continuous-time Markov chain (CTMC) is described by a rate matrix <img src="https://latex.codecogs.com/png.latex?Q_t">, where <img src="https://latex.codecogs.com/png.latex?Q_t(z,x)"> is the rate of the jump <img src="https://latex.codecogs.com/png.latex?z%5Cto%20x">. The probability velocity is this matrix with the indices swapped, <img src="https://latex.codecogs.com/png.latex?u_t(x,z)=Q_t(z,x)">, and the continuity equation <img src="https://latex.codecogs.com/png.latex?%5Cdot%20p_t(x)=%5Csum_zp_t(z)%5C,Q_t(z,x)"> is the Kolmogorov forward equation of the chain. So the sampler above simulates a CTMC.</p>
+<p><strong>The reverse rate needs a ratio.</strong> Diffusion models choose a noising CTMC first and generate with its time reversal. Write <img src="https://latex.codecogs.com/png.latex?R_t(y,x)"> for the noising rate of the jump <img src="https://latex.codecogs.com/png.latex?y%5Cto%20x">. The reversal jumps from <img src="https://latex.codecogs.com/png.latex?x"> to <img src="https://latex.codecogs.com/png.latex?y"> at the rate</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(x,y)=R_t(y,x)%5C,%5Cfrac%7Bp_t(y)%7D%7Bp_t(x)%7D%5Cqquad(y%5Cne%20x)"></p>
+<p>(<a href="https://arxiv.org/abs/2205.14987">Campbell et al., 2022</a>). The noising rate is designed, so it is known. The ratio depends on the data. SEDD (<a href="https://arxiv.org/abs/2310.16834">Lou et al., 2024</a>) trains the network to output these ratios, which it calls the concrete score.</p>
+<p><strong>The ratio needs only the denoiser.</strong> For one token, the ratio is an average of a known ratio over the denoiser:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cfrac%7Bp_t(y)%7D%7Bp_t(x)%7D=%5Csum_%7Bx_1%7D%5Cfrac%7Bp_t(y%5Cmid%20x_1)%7D%7Bp_t(x%5Cmid%20x_1)%7D%5C;p_%7B1%5Cmid%20t%7D(x_1%5Cmid%20x)"></p>
+<p>The first factor comes from the noising process alone. For a sequence, <img src="https://latex.codecogs.com/png.latex?y"> differs from <img src="https://latex.codecogs.com/png.latex?x"> at one position, and the noising process acts on each position separately. So the same formula holds with the denoiser of that position, <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D(x_1%5Ei%5Cmid%20X_t)">.</p>
+<blockquote class="blockquote">
+<p><strong>The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><em>The ratio.</em> Assume <img src="https://latex.codecogs.com/png.latex?p_t(x%5Cmid%20x_1)%3E0"> for every data token <img src="https://latex.codecogs.com/png.latex?x_1">. Bayes’ rule gives <img src="https://latex.codecogs.com/png.latex?%5CPr(X_1=x_1)=p_%7B1%5Cmid%20t%7D(x_1%5Cmid%20x)%5C,p_t(x)/p_t(x%5Cmid%20x_1)">. Then</p>
+<p><img src="https://latex.codecogs.com/png.latex?p_t(y)=%5Csum_%7Bx_1%7Dp_t(y%5Cmid%20x_1)%5C,%5CPr(X_1=x_1)=p_t(x)%5Csum_%7Bx_1%7D%5Cfrac%7Bp_t(y%5Cmid%20x_1)%7D%7Bp_t(x%5Cmid%20x_1)%7D%5C,p_%7B1%5Cmid%20t%7D(x_1%5Cmid%20x)"></p>
+<p>and dividing by <img src="https://latex.codecogs.com/png.latex?p_t(x)"> gives the formula.</p>
+<p><em>The mask source.</em> Read the mixture path backward in time. A position holds its data token with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t">, so going backward a data token is masked at rate <img src="https://latex.codecogs.com/png.latex?%5Cdot%5Ckappa_t/%5Ckappa_t">. This is the noising process: <img src="https://latex.codecogs.com/png.latex?R_t(y,%5Cmathrm%7BM%7D)=%5Cdot%5Ckappa_t/%5Ckappa_t"> for every token <img src="https://latex.codecogs.com/png.latex?y">, and all other rates are 0. Given <img src="https://latex.codecogs.com/png.latex?x_1">, a position is <img src="https://latex.codecogs.com/png.latex?x_1"> with probability <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t"> and <img src="https://latex.codecogs.com/png.latex?%5Cmathrm%7BM%7D"> with probability <img src="https://latex.codecogs.com/png.latex?1-%5Ckappa_t">. For <img src="https://latex.codecogs.com/png.latex?x=%5Cmathrm%7BM%7D"> the assumption holds, and</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cfrac%7Bp_t(y)%7D%7Bp_t(%5Cmathrm%7BM%7D)%7D=%5Cfrac%7B%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5C,p_%7B1%5Cmid%20t%7D(y%5Cmid%5Cmathrm%7BM%7D),%5Cqquad%5Chat%20R_t(%5Cmathrm%7BM%7D,y)=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B%5Ckappa_t%7D%5Ccdot%5Cfrac%7B%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5C,p_%7B1%5Cmid%20t%7D(y%5Cmid%5Cmathrm%7BM%7D)=%5Cfrac%7B%5Cdot%5Ckappa_t%7D%7B1-%5Ckappa_t%7D%5C,p_%7B1%5Cmid%20t%7D(y%5Cmid%5Cmathrm%7BM%7D)"></p>
+<p>This is the marginal velocity <img src="https://latex.codecogs.com/png.latex?u_t(y,%5Cmathrm%7BM%7D)">. From a revealed token the reverse rate is 0, because no noising jump ends at a token. This matches the zero velocity at revealed positions.</p>
+</div>
+</div>
+</div>
+<p>So learning the ratio and learning the denoiser are two ways to write the same rate. Earlier work differs in where it starts and in what the network outputs:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Starts from</th>
+<th style="text-align: left;">The network learns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">D3PM (<a href="https://arxiv.org/abs/2107.03006">Austin et al., 2021</a>)</td>
+<td style="text-align: left;">a noising chain in discrete time</td>
+<td style="text-align: left;">the denoiser, with an ELBO</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><a href="https://arxiv.org/abs/2205.14987">Campbell et al.&nbsp;(2022)</a></td>
+<td style="text-align: left;">a noising CTMC and its reversal</td>
+<td style="text-align: left;">the denoiser, with a continuous-time ELBO</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">SEDD (<a href="https://arxiv.org/abs/2310.16834">Lou et al., 2024</a>)</td>
+<td style="text-align: left;">the same reversal</td>
+<td style="text-align: left;">the ratios, with a score entropy loss</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">MDLM (<a href="https://arxiv.org/abs/2406.07524">Sahoo et al., 2024</a>), RADD (<a href="https://arxiv.org/abs/2406.03736">Ou et al., 2024</a>)</td>
+<td style="text-align: left;">mask noising</td>
+<td style="text-align: left;">the denoiser, with a weighted cross-entropy</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">DFM (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>)</td>
+<td style="text-align: left;">a path, with any source and scheduler</td>
+<td style="text-align: left;">the denoiser, with a plain cross-entropy</td>
+</tr>
+</tbody>
+</table>
+<p>What DFM changes is the starting point. A diffusion model picks a noising process and has to reverse it. DFM picks the path, and any velocity that satisfies the continuity equation will do. With a mask source the two give the same sampler. But the path view also allows other sources, and, as Part 3 shows, other velocities and other paths.</p>
+</section>
 <section id="an-exact-denoiser-is-not-enough" class="level2">
 <h2 class="anchored" data-anchor-id="an-exact-denoiser-is-not-enough">An exact denoiser is not enough</h2>
 <p>The denoiser gives one distribution per position, <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D(x%5Ei%5Cmid%20X_t)">. The Euler step updates all positions in parallel from the same <img src="https://latex.codecogs.com/png.latex?X_t">, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other.</p>
@@ -573,7 +646,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 </blockquote>
 <p>Smaller steps make this rarer, because fewer positions are revealed in the same step. But more steps cost more network calls.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="How often does it happen in this example?">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -582,7 +655,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Take <img src="https://latex.codecogs.com/png.latex?%5Ckappa_t=t"> and <img src="https://latex.codecogs.com/png.latex?n"> steps. At step <img src="https://latex.codecogs.com/png.latex?k"> (time <img src="https://latex.codecogs.com/png.latex?t=k/n">) a masked position is revealed with probability</p>
 <p><img src="https://latex.codecogs.com/png.latex?%5Cgamma_k=%5Cfrac%7B1/n%7D%7B1-k/n%7D=%5Cfrac%7B1%7D%7Bn-k%7D"></p>
@@ -604,7 +677,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <p><strong><img src="https://latex.codecogs.com/png.latex?q_t"> is a stationary distribution of the corrector rate: <img src="https://latex.codecogs.com/png.latex?%5Csum_xq_t(x)%5C,R_t%5Ec(x,y)=0"> for every <img src="https://latex.codecogs.com/png.latex?y">.</strong></p>
 </blockquote>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -613,7 +686,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>The noising process satisfies the continuity equation <img src="https://latex.codecogs.com/png.latex?%5Cpartial_tq_t(y)=%5Csum_xq_t(x)%5C,R_t(x,y)">. The generating rate is <img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(x,y)=R_t(y,x)%5C,q_t(y)/q_t(x)"> for <img src="https://latex.codecogs.com/png.latex?x%5Cne%20y"> and <img src="https://latex.codecogs.com/png.latex?q_t(x)%3E0">, with <img src="https://latex.codecogs.com/png.latex?%5Chat%20R_t(y,y)=-%5Csum_%7Bx%5Cne%20y%7D%5Chat%20R_t(y,x)"> (Campbell et al., 2022, Proposition 1). Then</p>
 <p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Csum_xq_t(x)%5C,%5Chat%20R_t(x,y)&amp;=%5Csum_%7Bx%5Cne%20y%7Dq_t(y)%5C,R_t(y,x)-%5Csum_%7Bx%5Cne%20y%7Dq_t(x)%5C,R_t(x,y)%5C%5C%0A&amp;=-q_t(y)%5C,R_t(y,y)-%5Csum_%7Bx%5Cne%20y%7Dq_t(x)%5C,R_t(x,y)%5C%5C%0A&amp;=-%5Cpartial_tq_t(y)%0A%5Cend%7Baligned%7D"></p>
@@ -626,7 +699,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <p><img src="https://latex.codecogs.com/png.latex?R_t%5E%5Ceta=R_t%5E*+%5Ceta%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D%5Cquad(%5Ceta%5Cge0),%5Cqquad%20p_t(i)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(i,j)=p_t(j)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(j,i)"></p>
 <p>Here <img src="https://latex.codecogs.com/png.latex?i"> and <img src="https://latex.codecogs.com/png.latex?j"> are states. The paper states detailed balance for the path given <img src="https://latex.codecogs.com/png.latex?x_1">; averaging over <img src="https://latex.codecogs.com/png.latex?x_1"> gives this form. The rate <img src="https://latex.codecogs.com/png.latex?R_t%5E%5Ceta"> still generates <img src="https://latex.codecogs.com/png.latex?p_t"> for every <img src="https://latex.codecogs.com/png.latex?%5Ceta">, and <img src="https://latex.codecogs.com/png.latex?%5Ceta"> sets how much extra randomness the sampler has for revising tokens.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -635,7 +708,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><img src="https://latex.codecogs.com/png.latex?R_t%5E%7B%5Cmathrm%7BDB%7D%7D"> moves mass but leaves <img src="https://latex.codecogs.com/png.latex?p_t"> unchanged:</p>
 <p><img src="https://latex.codecogs.com/png.latex?%5Csum_ip_t(i)%5C,R_t%5E%7B%5Cmathrm%7BDB%7D%7D(i,j)=p_t(j)%5Csum_iR_t%5E%7B%5Cmathrm%7BDB%7D%7D(j,i)=0"></p>
@@ -649,6 +722,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <ul>
 <li><strong>With the data known, the velocity is simple.</strong> A token that has not switched yet jumps straight to its data token, at rate <img src="https://latex.codecogs.com/png.latex?%5Cdot%5Ckappa_t/(1-%5Ckappa_t)">.</li>
 <li><strong>With the data unknown, the denoiser takes its place.</strong> The marginal velocity is the same formula with <img src="https://latex.codecogs.com/png.latex?p_%7B1%5Cmid%20t%7D"> in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.</li>
+<li><strong>Diffusion reaches the same rate.</strong> The velocity is the rate matrix of a CTMC. The reverse rate of a noising process needs a probability ratio, and the ratio needs only the denoiser.</li>
 <li><strong>The sampler is not exact, even when the denoiser is.</strong> Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token while keeping the correct distribution stationary.</li>
 </ul>
 </section>
@@ -662,6 +736,10 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
 <li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
 <li>A. Campbell, J. Benton, V. De Bortoli, T. Rainforth, G. Deligiannidis, A. Doucet, <em>A Continuous Time Framework for Discrete Denoising Models</em>, NeurIPS 2022.</li>
+<li>J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, <em>Structured Denoising Diffusion Models in Discrete State-Spaces</em>, NeurIPS 2021.</li>
+<li>A. Lou, C. Meng, S. Ermon, <em>Discrete Diffusion Modeling by Estimating the Ratios of the Data Distribution</em>, ICML 2024.</li>
+<li>S. S. Sahoo, M. Arriola, Y. Schiff, A. Gokaslan, E. Marroquin, J. T. Chiu, A. Rush, V. Kuleshov, <em>Simple and Effective Masked Diffusion Language Models</em>, NeurIPS 2024.</li>
+<li>J. Ou, S. Nie, K. Xue, F. Zhu, J. Sun, Z. Li, C. Li, <em>Your Absorbing Discrete Diffusion Secretly Models the Conditional Distributions of Clean Data</em>, ICLR 2025.</li>
 <li>A. Campbell, J. Yim, R. Barzilay, T. Rainforth, T. Jaakkola, <em>Generative Flows on Discrete State-Spaces: Enabling Multimodal Flows with Applications to Protein Co-Design</em>, ICML 2024.</li>
 </ul>
 
@@ -789,6 +867,7 @@ font-style: inherit;">=</span> np.where(jump, sample_each_row(probs), x)</span><
 <li><strong>The entries are non-negative.</strong> For <img src="https://latex.codecogs.com/png.latex?x%5Cne%20z"> the entry is <img src="https://latex.codecogs.com/png.latex?h%5C,u_t(x,z)%5Cge0">, by the first condition. The entry at <img src="https://latex.codecogs.com/png.latex?x=z">, the probability of staying, is <img src="https://latex.codecogs.com/png.latex?1+h%5C,u_t(z,z)">. Here <img src="https://latex.codecogs.com/png.latex?u_t(z,z)=-%5Csum_%7Bx%5Cne%20z%7Du_t(x,z)%5Cle0">, so this entry is non-negative only if <img src="https://latex.codecogs.com/png.latex?h%5C,%5Clvert%20u_t(z,z)%5Crvert%5Cle1">.</li>
 </ul>
 <p>So the rate conditions alone are not enough. The step size must also be small enough.</p>
+<p><strong>A rate matrix.</strong> These are the conditions on the rate matrix of a continuous-time Markov chain (CTMC): non-negative off-diagonal entries, and rows that sum to 0. If <img src="https://latex.codecogs.com/png.latex?Q_t(z,x)"> is the rate of the jump <img src="https://latex.codecogs.com/png.latex?z%5Cto%20x">, then <img src="https://latex.codecogs.com/png.latex?u_t(x,z)=Q_t(z,x)">. So the probability velocity is a rate matrix with the indices swapped, and sampling with it simulates a CTMC. Part 2 uses this to connect DFM to discrete diffusion.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/euler-step.png" class="img-fluid figure-img" alt="Two bar charts over tea, coffee and milk. Before the step all probability is on tea. After the step tea has 0.5, coffee 0.4 and milk 0.1."></p>
