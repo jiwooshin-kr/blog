@@ -7,6 +7,22 @@ date: "2026-12-08T09:00:00+09:00"
 categories: [Research, Diffusion, Flow-Matching]
 image: "mixture-path.png"
 image-alt: "A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens"
+format:
+  html: default
+  pdf:
+    pdf-engine: xelatex
+    papersize: a4
+    geometry: margin=2.4cm
+    fontsize: 11pt
+    colorlinks: true
+    toc: false
+    callout-appearance: simple
+    callout-icon: false
+    include-in-header:
+      text: |
+        \AtBeginDocument{%
+          \definecolor{quarto-callout-note-color}{HTML}{B8BEC6}%
+          \definecolor{quarto-callout-note-color-frame}{HTML}{B8BEC6}}
 ---
 
 Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?

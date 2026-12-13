@@ -1227,3 +1227,54 @@ body footer.footer .nav-footer p {
 #quarto-margin-sidebar nav[role="doc-toc"] > ul {
   border-left-color: var(--line);
 }
+
+/* --------------------------------------------------------------------------
+   PDF download — next to the date, and under the table of contents
+   -------------------------------------------------------------------------- */
+
+#title-block-header .quarto-title-meta .title-pdf a {
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#title-block-header .quarto-title-meta .title-pdf a:hover {
+  text-decoration: underline;
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats {
+  margin-top: 1.6rem;
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats h2 {
+  border: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  text-transform: uppercase;
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats ul {
+  border: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats a {
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats a:hover {
+  color: var(--accent);
+}
+
+#quarto-margin-sidebar .quarto-alternate-formats i.bi {
+  margin-right: 0.4rem;
+}

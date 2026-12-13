@@ -98,3 +98,21 @@
   if (main) main.appendChild(wrap);
 })();
 </script>
+<script>
+/* A post that also renders to PDF gets Quarto's "Other Formats" link under
+   the table of contents. Repeat it next to the date, where it is also
+   visible on a phone. */
+(() => {
+  const pdf = document.querySelector('.quarto-alternate-formats a[href$=".pdf"]');
+  const meta = document.querySelector(".quarto-title-meta");
+  if (!pdf || !meta) return;
+  const slot = document.createElement("div");
+  slot.className = "title-pdf";
+  const a = document.createElement("a");
+  a.href = pdf.getAttribute("href");
+  a.textContent = "PDF";
+  a.setAttribute("aria-label", "Download this post as a PDF");
+  slot.appendChild(a);
+  meta.appendChild(slot);
+})();
+</script>
