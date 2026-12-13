@@ -74,7 +74,10 @@ ul.task-list li input[type="checkbox"] {
 /* Color themes: white (default), sepia, green, blue, purple.
    All five are light papers: a faint tint for the page and one calm accent.
    The palettes are the CSS variables that styles.css reads. They live here,
-   next to the picker script, so markup and styles always arrive together. */
+   next to the picker script, so markup and styles always arrive together.
+   The light blue theme is called "sky": "blue" was once a dark navy theme,
+   and a browser holding that old choice or an old styles.css must not
+   bring it back. */
 
 html[data-theme="sepia"] body {
   --ink: #2b2418;
@@ -102,7 +105,7 @@ html[data-theme="green"] body {
   --accent-ink: #3b6648;
 }
 
-html[data-theme="blue"] body {
+html[data-theme="sky"] body {
   --ink: #1a2636;
   --ink-2: #3a4a60;
   --muted: #61728a;
@@ -172,7 +175,7 @@ html[data-theme="purple"] body {
 .theme-dot-white { --dot: #ffffff; }
 .theme-dot-sepia { --dot: #dcc9a3; }
 .theme-dot-green { --dot: #a9c3a4; }
-.theme-dot-blue { --dot: #a8c0de; }
+.theme-dot-sky { --dot: #a8c0de; }
 .theme-dot-purple { --dot: #b9a9d6; }
 </style>
 <script>
@@ -181,7 +184,7 @@ html[data-theme="purple"] body {
     { id: "white", label: "White" },
     { id: "sepia", label: "Sepia" },
     { id: "green", label: "Green" },
-    { id: "blue", label: "Blue" },
+    { id: "sky", label: "Blue" },
     { id: "purple", label: "Purple" },
   ];
   const KEY = "blog-theme";
