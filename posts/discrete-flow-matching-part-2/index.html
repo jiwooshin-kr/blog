@@ -8,9 +8,9 @@
 
 <meta name="author" content="Jiwoo Shin">
 <meta name="dcterms.date" content="2026-12-08">
-<meta name="description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it.">
+<meta name="description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.">
 
-<title>Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error – Jiwoo Shin</title>
+<title>Discrete Flow Matching Part 2: Denoiser, Training, and Sampling – Jiwoo Shin</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -145,15 +145,15 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error – Jiwoo Shin">
-<meta property="og:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it.">
+<meta property="og:title" content="Discrete Flow Matching Part 2: Denoiser, Training, and Sampling – Jiwoo Shin">
+<meta property="og:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png">
 <meta property="og:site_name" content="Jiwoo Shin">
 <meta property="og:image:height" content="453">
 <meta property="og:image:width" content="627">
 <meta property="og:image:alt" content="Two sampling runs on two tokens: revealed at different steps they agree, revealed at the same step they can disagree">
-<meta name="twitter:title" content="Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error – Jiwoo Shin">
-<meta name="twitter:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it.">
+<meta name="twitter:title" content="Discrete Flow Matching Part 2: Denoiser, Training, and Sampling – Jiwoo Shin">
+<meta name="twitter:description" content="The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.">
 <meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/two-runs.png">
 <meta name="twitter:image-height" content="453">
 <meta name="twitter:image-width" content="627">
@@ -373,11 +373,11 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default page-columns page-full">
   <div class="quarto-title-banner page-columns page-full">
     <div class="quarto-title column-body">
-      <h1 class="title">Discrete Flow Matching Part 2: Denoiser, Training, and Sampling Error</h1>
-            <p class="subtitle lead">The network only learns a denoiser, and even an exact one makes a 1/(2n) error.</p>
+      <h1 class="title">Discrete Flow Matching Part 2: Denoiser, Training, and Sampling</h1>
+            <p class="subtitle lead">The network only learns a denoiser. But even an exact denoiser is not enough.</p>
                   <div>
         <div class="description">
-          The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. A two-token example shows that the sampler is wrong with probability exactly 1/(2n) after n steps, and why a corrector can repair it.
+          The velocity of the mixture path is a known rate times the difference between a denoiser and the current token, so training is a plain cross-entropy loss and sampling is a few lines. But even an exact denoiser goes wrong when several tokens are unmasked in the same step, and a corrector can repair it.
         </div>
       </div>
                           <div class="quarto-categories">
@@ -421,7 +421,7 @@ window.Quarto = {
   <li><a href="#averaging-over-the-data-gives-the-denoiser" id="toc-averaging-over-the-data-gives-the-denoiser" class="nav-link" data-scroll-target="#averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</a></li>
   <li><a href="#training" id="toc-training" class="nav-link" data-scroll-target="#training">Training</a></li>
   <li><a href="#sampling" id="toc-sampling" class="nav-link" data-scroll-target="#sampling">Sampling</a></li>
-  <li><a href="#how-much-does-a-finite-step-cost" id="toc-how-much-does-a-finite-step-cost" class="nav-link" data-scroll-target="#how-much-does-a-finite-step-cost">How much does a finite step cost?</a></li>
+  <li><a href="#an-exact-denoiser-is-not-enough" id="toc-an-exact-denoiser-is-not-enough" class="nav-link" data-scroll-target="#an-exact-denoiser-is-not-enough">An exact denoiser is not enough</a></li>
   <li><a href="#repairing-errors-with-a-corrector" id="toc-repairing-errors-with-a-corrector" class="nav-link" data-scroll-target="#repairing-errors-with-a-corrector">Repairing errors with a corrector</a></li>
   <li><a href="#what-comes-next" id="toc-what-comes-next" class="nav-link" data-scroll-target="#what-comes-next">What comes next</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
@@ -548,67 +548,42 @@ window.Quarto = {
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
 </section>
-<section id="how-much-does-a-finite-step-cost" class="level2">
-<h2 class="anchored" data-anchor-id="how-much-does-a-finite-step-cost">How much does a finite step cost?</h2>
-<p>The Euler step updates all positions in parallel, from the same <span class="math inline">\(X_t\)</span>. Within one step the positions are treated as independent. A small example shows what this costs.</p>
-<p>Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and <span class="math inline">\(\kappa_t=t\)</span>, and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each. Any error therefore comes from the sampler.</p>
+<section id="an-exact-denoiser-is-not-enough" class="level2">
+<h2 class="anchored" data-anchor-id="an-exact-denoiser-is-not-enough">An exact denoiser is not enough</h2>
+<p>The denoiser gives one distribution per position, <span class="math inline">\(p_{1\mid t}(x^i\mid X_t)\)</span>. The Euler step updates all positions in parallel from the same <span class="math inline">\(X_t\)</span>, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.</p>
+<p>A small example shows it. Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="two-runs.png" class="img-fluid figure-img" style="width:70.0%" alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data."></p>
 <figcaption>Two sampling runs with <span class="math inline">\(n=3\)</span> steps. Time runs downward, and blue marks a token revealed in that step.</figcaption>
 </figure>
 </div>
-<p>If the positions are revealed in different steps, the later one copies the earlier one. If they are revealed in the same step, both guess independently and disagree with probability <span class="math inline">\(1/2\)</span>.</p>
-<p>How often does the second case happen? At step <span class="math inline">\(k\)</span> (time <span class="math inline">\(t=k/n\)</span>) a masked position is revealed with probability</p>
+<p>If the positions are revealed in different steps, the later one sees the earlier one and copies it. If they are revealed in the same step, both guess from the same <span class="math inline">\(X_t\)</span>, independently, and disagree half of the time.</p>
+<blockquote class="blockquote">
+<p><strong>Even with an exact denoiser, tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data.</strong></p>
+</blockquote>
+<p>Smaller steps make this rarer, because fewer positions are revealed in the same step. But more steps cost more network calls.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="How often does it happen in this example?">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>How often does it happen in this example?
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Take <span class="math inline">\(\kappa_t=t\)</span> and <span class="math inline">\(n\)</span> steps. At step <span class="math inline">\(k\)</span> (time <span class="math inline">\(t=k/n\)</span>) a masked position is revealed with probability</p>
 <p><span class="math display">\[\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}\]</span></p>
-<p>A position is still masked at step <span class="math inline">\(k\)</span> with probability</p>
+<p>and it is still masked at step <span class="math inline">\(k\)</span> with probability</p>
 <p><span class="math display">\[\prod_{l=0}^{k-1}(1-\gamma_l)=\prod_{l=0}^{k-1}\frac{n-l-1}{n-l}=\frac{n-k}{n}\]</span></p>
 <p>The two positions move independently, so</p>
 <p><span class="math display">\[P(\text{both revealed in the same step})=\sum_{k=0}^{n-1}\Big(\frac{n-k}{n}\cdot\frac{1}{n-k}\Big)^2=\sum_{k=0}^{n-1}\frac{1}{n^2}=\frac1n\]</span></p>
-<p>Half of these runs disagree:</p>
-<p><span class="math display">\[P(\text{AB or BA})=\frac12\cdot\frac1n=\frac{1}{2n}\]</span></p>
-<blockquote class="blockquote">
-<p><strong>With an exact denoiser, the sampler still produces a pair that is never in the data with probability <span class="math inline">\(1/(2n)\)</span>. The error shrinks in proportion to the step size.</strong></p>
-</blockquote>
-<p>The code checks this by simulation.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>M, A, B <span class="op">=</span> <span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">2</span>                  <span class="co"># mask, and the two real tokens</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">0</span>)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> mismatch(n_steps, n_samples<span class="op">=</span><span class="dv">200_000</span>):</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.full((n_samples, <span class="dv">2</span>), M)   <span class="co"># every sample starts as "MM" (t = 0)</span></span>
-<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n_steps):         <span class="co"># step k goes from t = k/n to t = (k+1)/n</span></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>        gamma <span class="op">=</span> <span class="fl">1.0</span> <span class="op">/</span> (n_steps <span class="op">-</span> k)  <span class="co"># gamma = h * kappa_dot / (1 - kappa)</span></span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>        new <span class="op">=</span> x.copy()</span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">2</span>):</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>            other <span class="op">=</span> x[:, <span class="dv">1</span> <span class="op">-</span> i]      <span class="co"># the other position, read from x_t</span></span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            <span class="co"># exact denoiser: copy the other token if it is revealed,</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>            <span class="co"># otherwise A or B with probability 1/2 each</span></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>            guess <span class="op">=</span> np.where(other <span class="op">!=</span> M, other, rng.choice([A, B], n_samples))</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>            <span class="co"># w.p. gamma a masked position is redrawn from the denoiser</span></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>            jump <span class="op">=</span> (x[:, i] <span class="op">==</span> M) <span class="op">&amp;</span> (rng.random(n_samples) <span class="op">&lt;</span> gamma)</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>            new[jump, i] <span class="op">=</span> guess[jump]</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        x <span class="op">=</span> new                      <span class="co"># both positions used the same x_t</span></span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.mean(x[:, <span class="dv">0</span>] <span class="op">!=</span> x[:, <span class="dv">1</span>])   <span class="co"># fraction of "AB" or "BA"</span></span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> n <span class="kw">in</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">4</span>, <span class="dv">8</span>, <span class="dv">16</span>, <span class="dv">32</span>]:</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"n = </span><span class="sc">{</span>n<span class="sc">:2d}</span><span class="ss"> | mismatch (simulated) : </span><span class="sc">{</span>mismatch(n)<span class="sc">:.4f}</span><span class="ss">"</span></span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>          <span class="ss">f" | 1/(2n) : </span><span class="sc">{</span><span class="dv">1</span> <span class="op">/</span> (<span class="dv">2</span> <span class="op">*</span> n)<span class="sc">:.4f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<pre class="text"><code>n =  1 | mismatch (simulated) : 0.5017 | 1/(2n) : 0.5000
-n =  2 | mismatch (simulated) : 0.2513 | 1/(2n) : 0.2500
-n =  4 | mismatch (simulated) : 0.1248 | 1/(2n) : 0.1250
-n =  8 | mismatch (simulated) : 0.0624 | 1/(2n) : 0.0625
-n = 16 | mismatch (simulated) : 0.0309 | 1/(2n) : 0.0312
-n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
-<div class="quarto-figure quarto-figure-center">
-<figure class="figure">
-<p><img src="mismatch.png" class="img-fluid figure-img" style="width:60.0%" alt="Log-log plot: simulated points for n from 1 to 32 lie on the line 1/(2n)"></p>
-<figcaption>The probability that the two tokens disagree, against the number of Euler steps.</figcaption>
-</figure>
+<p>Half of these runs disagree, so the sampler produces “AB” or “BA” with probability <span class="math inline">\(\frac{1}{2n}\)</span>.</p>
+</div>
+</div>
 </div>
 </section>
 <section id="repairing-errors-with-a-corrector" class="level2">
@@ -620,7 +595,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 <p><strong><span class="math inline">\(q_t\)</span> is a stationary distribution of the corrector rate: <span class="math inline">\(\sum_xq_t(x)\,R_t^c(x,y)=0\)</span> for every <span class="math inline">\(y\)</span>.</strong></p>
 </blockquote>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -629,7 +604,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
 <p><span class="math display">\[\begin{aligned}
@@ -646,7 +621,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 <p><span class="math display">\[R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)\]</span></p>
 <p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -655,7 +630,7 @@ n = 32 | mismatch (simulated) : 0.0154 | 1/(2n) : 0.0156</code></pre>
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><span class="math inline">\(R_t^{\mathrm{DB}}\)</span> moves mass but leaves <span class="math inline">\(p_t\)</span> unchanged:</p>
 <p><span class="math display">\[\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0\]</span></p>
