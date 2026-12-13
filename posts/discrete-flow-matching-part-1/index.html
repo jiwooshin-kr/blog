@@ -382,7 +382,7 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#flow-matching-in-one-paragraph" id="toc-flow-matching-in-one-paragraph" class="nav-link active" data-scroll-target="#flow-matching-in-one-paragraph">Flow matching in one paragraph</a></li>
+  <li><a href="#from-diffusion-to-flow-in-continuous-space" id="toc-from-diffusion-to-flow-in-continuous-space" class="nav-link active" data-scroll-target="#from-diffusion-to-flow-in-continuous-space">From diffusion to flow in continuous space</a></li>
   <li><a href="#notation" id="toc-notation" class="nav-link" data-scroll-target="#notation">Notation</a></li>
   <li><a href="#the-mixture-path" id="toc-the-mixture-path" class="nav-link" data-scroll-target="#the-mixture-path">The mixture path</a></li>
   <li><a href="#probability-velocity" id="toc-probability-velocity" class="nav-link" data-scroll-target="#probability-velocity">Probability velocity</a></li>
@@ -402,15 +402,29 @@ window.Quarto = {
 
 <p>Flow matching made continuous generative models simpler. We choose any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can the same be done for text? A token cannot be averaged with another token, and it cannot move by a small amount. It can only stay or jump.</p>
 <p>Discrete Flow Matching (DFM, <a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.</p>
-<p>These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof.&nbsp;Jong Chul Ye. The structure follows the lecture. The numerical examples, the figures and the code are my own.</p>
+<p>These three posts are based on the scribe note I wrote for Lecture 19 of AI618 (Generative Models and Unsupervised Learning) at KAIST, taught by Prof.&nbsp;Jong Chul Ye. The structure follows the lecture. The numerical examples, the code and the figures are my own, except for the two paper figures in the recap below.</p>
 <ul>
 <li><strong>Part 1</strong> (this post) builds the path and the velocity.</li>
 <li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/">Part 2</a> finds the velocity of the path, shows that the network only has to learn a denoiser, and measures the error of the sampler.</li>
 <li><a href="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/">Part 3</a> asks which velocity is the best one for a given path.</li>
 </ul>
-<section id="flow-matching-in-one-paragraph" class="level2">
-<h2 class="anchored" data-anchor-id="flow-matching-in-one-paragraph">Flow matching in one paragraph</h2>
-<p>A continuous flow model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) draws a source sample <span class="math inline">\(X_0\)</span> and a data sample <span class="math inline">\(X_1\)</span> and <em>defines</em> the states in between by interpolation:</p>
+<section id="from-diffusion-to-flow-in-continuous-space" class="level2">
+<h2 class="anchored" data-anchor-id="from-diffusion-to-flow-in-continuous-space">From diffusion to flow in continuous space</h2>
+<p>It helps to recall first what flows changed in continuous space, because discrete flow matching makes the same change for tokens.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="song2021-fig1.png" class="img-fluid figure-img" alt="Data on the left is turned into noise on the right by a forward SDE, and a reverse SDE turns noise back into data"></p>
+<figcaption>Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by running it in reverse. Figure 1 of Song et al.&nbsp;(2021).</figcaption>
+</figure>
+</div>
+<p>A continuous <em>diffusion</em> model (<a href="https://arxiv.org/abs/2011.13456">Song et al., 2021</a>) starts from a forward process that turns data into noise. We must choose two things for it. The first is <em>how</em> noise is added at each time, set by <span class="math inline">\(g(t)\)</span> in the forward equation <span class="math inline">\(\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w\)</span>. The second is <em>where</em> the process ends: a horizon <span class="math inline">\(T\)</span> large enough that <span class="math inline">\(p_T\)</span> is close to a prior we can sample.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="liu2023-fig2ab.png" class="img-fluid figure-img" style="width:75.0%" alt="Left: straight lines connecting samples of two distributions, crossing each other. Right: the paths of the induced flow, which do not cross"></p>
+<figcaption>Continuous flow. Left: linear interpolation between samples of two distributions. Right: the flow it induces. Panels (a) and (b) of Figure 2 of Liu et al.&nbsp;(2023).</figcaption>
+</figure>
+</div>
+<p>A continuous <em>flow</em> model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) needs neither. We choose any source distribution, draw a source sample <span class="math inline">\(X_0\)</span> and a data sample <span class="math inline">\(X_1\)</span>, and <em>define</em> the states in between by interpolation:</p>
 <p><span class="math display">\[X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0\]</span></p>
 <p>The distributions <span class="math inline">\(p_t\)</span> of <span class="math inline">\(X_t\)</span> form the <strong>probability path</strong>, and the field <span class="math inline">\(u_t\)</span> that moves samples along it is the <strong>velocity</strong>. The model learns the velocity and samples by integrating <span class="math inline">\(\dot X_t=u_t(X_t)\)</span> from <span class="math inline">\(t=0\)</span> to <span class="math inline">\(t=1\)</span>.</p>
 <p>So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so <span class="math inline">\(\dot X_t\)</span> is not defined either.</p>
@@ -564,6 +578,7 @@ p_{t+h}(x)&amp;=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
 <ul>
 <li>J. C. Ye, <em>AI618: Generative Models and Unsupervised Learning</em>, lecture slides on discrete diffusion, KAIST, 2026.</li>
 <li>I. Gat, T. Remez, N. Shaul, F. Kreuk, R. T. Q. Chen, G. Synnaeve, Y. Adi, Y. Lipman, <em>Discrete Flow Matching</em>, NeurIPS 2024.</li>
+<li>Y. Song, J. Sohl-Dickstein, D. P. Kingma, A. Kumar, S. Ermon, B. Poole, <em>Score-Based Generative Modeling through Stochastic Differential Equations</em>, ICLR 2021.</li>
 <li>Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, M. Le, <em>Flow Matching for Generative Modeling</em>, ICLR 2023.</li>
 <li>X. Liu, C. Gong, Q. Liu, <em>Flow Straight and Fast: Learning to Generate and Transfer Data with Rectified Flow</em>, ICLR 2023.</li>
 </ul>
