@@ -9,15 +9,23 @@ image: "mixture-path.png"
 image-alt: "A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens"
 ---
 
-Flow matching made continuous generative models simpler. We choose any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can the same be done for text? A token cannot be averaged with another token, and it cannot move by a small amount. It can only stay or jump.
+Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?
 
-Discrete Flow Matching (DFM, [Gat et al., 2024](https://arxiv.org/abs/2407.15595)) keeps the two ideas of flow matching and changes the two formulas. Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.
+The difficulty is that a token is not a point in space. We cannot average "tea" and "coffee", and we cannot move "tea" a little toward "coffee". A token can only stay or jump.
+
+Discrete Flow Matching (DFM, [Gat et al., 2024](https://arxiv.org/abs/2407.15595)) keeps the idea of flow matching and changes two formulas:
+
+> **Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.**
+
+The rest of flow matching carries over. There is still a path from a source to the data and a velocity that generates it, and the network still only has to predict the clean data.
+
+This series has three parts.
+
+- **Part 1** (this post) builds the two ingredients for tokens: the path and the velocity.
+- [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) finds the velocity of the path, shows that the network only has to learn a denoiser, and explains why sampling can still go wrong when the denoiser is exact.
+- [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which velocity is the best one for a given path, and what we gain from the answer.
 
 I wrote these three posts while taking AI618 (Generative Models and Unsupervised Learning), taught by Prof. Jong Chul Ye at KAIST in Fall 2026. The numerical examples, the code and the figures are my own, except for the two paper figures in the recap below.
-
-- **Part 1** (this post) builds the path and the velocity.
-- [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) finds the velocity of the path, shows that the network only has to learn a denoiser, and explains why sampling can still go wrong when the denoiser is exact.
-- [Part 3](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/) asks which velocity is the best one for a given path.
 
 ## From diffusion to flow in continuous space
 
@@ -48,7 +56,7 @@ I follow the notation of the DFM paper.
 
 ## The mixture path
 
-The first ingredient is the path. At time $t$, each position takes its data value with probability $\kappa_t$ and keeps its source value otherwise. The **scheduler** $\kappa_t$ is non-decreasing with $\kappa_0=0$ and $\kappa_1=1$. Given a source sequence $x_0$ and a data sequence $x_1$, the path at position $i$ is
+The first ingredient is the path. Two tokens cannot be averaged, but a position can choose between them. At time $t$, each position takes its data value with probability $\kappa_t$ and keeps its source value otherwise. The **scheduler** $\kappa_t$ is non-decreasing with $\kappa_0=0$ and $\kappa_1=1$. Given a source sequence $x_0$ and a data sequence $x_1$, the path at position $i$ is
 
 $$p_t(x^i\mid x_0,x_1)=(1-\kappa_t)\,\delta_{x_0^i}(x^i)+\kappa_t\,\delta_{x_1^i}(x^i)$$
 
@@ -101,7 +109,7 @@ So the rate conditions alone are not enough. The step size must also be small en
 
 ## The continuity equation
 
-In continuous space a velocity *generates* a path when the two satisfy the continuity equation $\dot p_t+\mathrm{div}(p_tu_t)=0$. The discrete version, for a single token, is
+The Euler step tells us how one token moves. When does a velocity produce the path we chose? In continuous space a velocity *generates* a path when the two satisfy the continuity equation $\dot p_t+\mathrm{div}(p_tu_t)=0$. The discrete version, for a single token, is
 
 $$\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$$
 
@@ -133,9 +141,15 @@ The product $j_t(z\to x)=u_t(x,z)\,p_t(z)$ is the probability **flux** from $z$ 
 | Flux | $p_t(x)\,u_t(x)$ | $j_t(z\to x)=u_t(x,z)\,p_t(z)$ |
 | Continuity | $\dot p_t+\mathrm{div}(p_tu_t)=0$ | $\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$ |
 
+## Takeaways
+
+- **A token cannot be interpolated, so each position picks an endpoint.** Under the mixture path, a position holds its data token with probability $\kappa_t$ and its source token otherwise.
+- **A token cannot move a little, so the velocity moves probability.** The probability velocity is a set of jump rates. One Euler step adds $h$ times these rates to the one-hot vector of the current token.
+- **The continuity equation is the test.** A velocity generates a path when it satisfies the rate conditions and the mass at every token value changes by its inflow minus its outflow.
+
 ## What comes next
 
-We now have a path, the mixture path, and a test for whether a velocity generates a path. Two questions remain. Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data, which is unknown when we generate? [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) answers both.
+We have a path and a test, but not yet a velocity that passes the test. Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data, which is unknown when we generate? [Part 2](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-2/) answers both.
 
 ## References
 

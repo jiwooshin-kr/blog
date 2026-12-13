@@ -15,6 +15,8 @@ image-alt: "Three states with probability flowing between them, and an extra loo
 
 [Shaul et al. (2025)](https://arxiv.org/abs/2412.03487) choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for *any* path.
 
+The answer has two sides. For the mixture path nothing changes, because the velocity of Part 2 turns out to be the optimal one already. But since the closed form works for any path, the path itself becomes a design choice. The last section uses this to build a path that knows which token values are close to each other.
+
 A short reminder of the notation. For a single token, $p_t(x)$ is the probability of the value $x$ at time $t$, and $u_t(x,z)$ is the rate of the jump from $z$ to $x$. The **flux** $j_t(z\to x)=u_t(x,z)\,p_t(z)$ is the jump rate times the mass at $z$.
 
 ## Many velocities give the same path
@@ -35,7 +37,7 @@ The criterion is to move as little mass as possible, measured by a kinetic energ
 
 $$\min_{j\ge0}\int_0^1\sum_{x\ne z}\frac{w_t(x,z)}{p_t(z)}\,j_t(z\to x)^2\,dt\qquad\text{subject to the continuity equation}$$
 
-and the kinetic-optimal velocity is $u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)$. There are two choices in this problem.
+and the kinetic-optimal velocity is $u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)$. Two choices in this problem need a reason.
 
 - **Why divide by $p_t(z)$.** Since $j_t(z\to x)=u_t(x,z)\,p_t(z)$, we have $j_t(z\to x)^2/p_t(z)=p_t(z)\,u_t(x,z)^2$. This is mass times squared speed, like the kinetic energy $\tfrac12mv^2$. With $j^2$ alone each term would be $p_t(z)^2\,u_t(x,z)^2$, so a huge rate out of an almost empty state would cost almost nothing.
 - **Why $w_t(x,z)=1/p_t(x)$.** The cost of a flow becomes $j_t(z\to x)^2/\big(p_t(x)\,p_t(z)\big)$, which is symmetric in $x$ and $z$. With this symmetric cost the optimum has a closed form. Other weights give a different optimum, usually with no formula. The weight is therefore a design choice.
@@ -79,7 +81,7 @@ because $\sum_zp(z)=1$ and $\sum_z\dot p(z)=0$.
 
 ## Checking the loop with NumPy
 
-The code below computes the closed form for the three states of the figure. It then adds a flow $c$ around the loop A $\to$ B $\to$ C $\to$ A and recomputes the net inflow and the kinetic energy.
+Both claims are easy to check with a few lines of NumPy: the closed form reproduces the blue flows, and a loop only adds energy. The code below computes the closed form for the three states of the figure. It then adds a flow $c$ around the loop A $\to$ B $\to$ C $\to$ A and recomputes the net inflow and the kinetic energy.
 
 ```python
 import numpy as np
@@ -178,7 +180,7 @@ Since $X_1$ is guessed again at every step, an early wrong guess can be correcte
 
 On CIFAR-10, with each pixel value as a token and $d(x,y)=\lvert x-y\rvert$, Shaul et al. (2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source ([Gat et al., 2024](https://arxiv.org/abs/2407.15595)). Text has no natural distance between tokens, so their text experiments keep the mixture path.
 
-## Takeaways
+## Takeaways from the series
 
 1. **Discrete flow matching moves probability, not points.** A token cannot move a little, but the probability of where it is can. A velocity generates a path when it satisfies the rate conditions and the continuity equation.
 
@@ -189,6 +191,8 @@ On CIFAR-10, with each pixel value as a token and $d(x,y)=\lvert x-y\rvert$, Sha
 4. **An exact denoiser is not enough.** Tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data. A corrector keeps the distribution and can revise a wrong token.
 
 5. **A path does not fix its velocity.** Minimizing the kinetic energy with weights $1/p_t(x)$ gives a closed-form velocity for any path with $p_t>0$. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.
+
+Looking back over the three posts, what I find most striking is how little the network has to change. With a mask source or a uniform source, with the mixture path or a metric-induced path, it learns the same object: the denoiser. The path and the sampler are design choices around it.
 
 The series leaves out parts of the lecture: the couplings of source and data, the text experiments, $\tau$-leaping, and Edit Flows ([Havasi et al., 2025](https://arxiv.org/abs/2506.09018)), which let the sequence length change.
 

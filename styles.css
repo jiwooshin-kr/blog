@@ -537,6 +537,7 @@ body:has(#listing-listing) #quarto-margin-sidebar {
   margin: 0;
 }
 
+.quarto-title-banner .quarto-title .title,
 .quarto-title-banner .quarto-title .subtitle,
 .quarto-title-banner .quarto-title .description {
   max-width: calc(100% - (var(--rail) + var(--rail-gap)));
@@ -1083,6 +1084,7 @@ body .nav-footer {
     width: min(100% - 2.5rem, var(--page-max));
   }
 
+  .quarto-title-banner .quarto-title .title,
   .quarto-title-banner .quarto-title .subtitle,
   .quarto-title-banner .quarto-title .description {
     max-width: none;

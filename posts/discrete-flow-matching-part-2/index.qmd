@@ -13,7 +13,9 @@ In [Part 1](https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-par
 
 > Which velocity generates the mixture path? And what should the network learn, given that this velocity depends on the data $x_1$, which is unknown when we generate?
 
-The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the **probability denoiser**, and this is what the network learns.
+The answer follows continuous flow matching. First find the velocity when the data is known. Then average it over the data, given the current sequence. The average needs only one object, the **probability denoiser**, and this is what the network learns. Training and sampling then take a few lines each.
+
+The second half of the post is about a limit of this recipe. Even when the denoiser is exact, the sampler can produce sequences that are never in the data. I show why this happens and what a corrector does about it.
 
 A short reminder of the notation. Time runs from the source at $t=0$ to the data at $t=1$. Under the mixture path, each position has switched from its source token to its data token with probability $\kappa_t$. The velocity $u_t(x,z)$ is the rate of the jump from the current value $z$ to $x$, and it generates a path $p_t$ when $\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)$.
 
@@ -84,7 +86,7 @@ The discrete velocity is this formula with the predicted point $\hat x_{1\mid t}
 
 ## Training
 
-The network learns the denoiser with a cross-entropy loss. From $X_t$, built by the mixture path, it predicts the data token at every position:
+Since the denoiser is all the network needs, training is a classification problem. From $X_t$, built by the mixture path, the network predicts the data token at every position, with a cross-entropy loss:
 
 $$\mathcal L_{\mathrm{CE}}(\theta)=\mathbb E_{t,\,x_1,\,X_t}\Big[-\sum_i\log p^\theta_{1\mid t}(x_1^i\mid X_t)\Big]$$
 
@@ -131,7 +133,7 @@ for k in range(n):
 
 The denoiser gives one distribution per position, $p_{1\mid t}(x^i\mid X_t)$. The Euler step updates all positions in parallel from the same $X_t$, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.
 
-A small example shows it. Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each.
+A small example makes this concrete. Take two positions and data "AA" or "BB", each with probability $1/2$, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability $1/2$ each.
 
 ![Two sampling runs with $n=3$ steps. Time runs downward, and blue marks a token revealed in that step.](two-runs.png){fig-alt="Left: position 1 becomes A, later position 2 copies A, giving AA. Right: both positions are revealed in the same step as A and B, a pair that is never in the data." width=70%}
 
@@ -194,6 +196,12 @@ $$\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0$$
 
 The first step is detailed balance, and the second holds because each row of a rate matrix sums to 0. So adding $\eta\,R_t^{\mathrm{DB}}$ adds nothing to the continuity equation of $R_t^*$.
 :::
+
+## Takeaways
+
+- **With the data known, the velocity is simple.** A token that has not switched yet jumps straight to its data token, at rate $\dot\kappa_t/(1-\kappa_t)$.
+- **With the data unknown, the denoiser takes its place.** The marginal velocity is the same formula with $p_{1\mid t}$ in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.
+- **The sampler is not exact, even when the denoiser is.** Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token without changing the distribution.
 
 ## What comes next
 
