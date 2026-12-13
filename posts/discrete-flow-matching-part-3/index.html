@@ -8,7 +8,7 @@
 
 <meta name="author" content="Jiwoo Shin">
 <meta name="dcterms.date" content="2026-12-08">
-<meta name="description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
+<meta name="description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.">
 
 <title>Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin</title>
 <style>
@@ -317,14 +317,14 @@ window.Quarto = {
 
 <link rel="stylesheet" href="../../styles.css?v=2bf8b9216a">
 <meta property="og:title" content="Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin">
-<meta property="og:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
+<meta property="og:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png">
 <meta property="og:site_name" content="Jiwoo Shin">
 <meta property="og:image:height" content="706">
 <meta property="og:image:width" content="972">
 <meta property="og:image:alt" content="Three states with probability flowing between them, and an extra loop of flow that changes no probability">
 <meta name="twitter:title" content="Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths – Jiwoo Shin">
-<meta name="twitter:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.">
+<meta name="twitter:description" content="A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.">
 <meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-3/three-states.png">
 <meta name="twitter:image-height" content="706">
 <meta name="twitter:image-width" content="972">
@@ -376,7 +376,7 @@ window.Quarto = {
             <p class="subtitle lead">Many velocities generate the same path. Pick the one that moves the least.</p>
                   <div>
         <div class="description">
-          A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.
+          A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.
         </div>
       </div>
                           <div class="quarto-categories">
@@ -438,8 +438,8 @@ window.Quarto = {
 <blockquote class="blockquote">
 <p>Many velocities generate the same path. Which one should we use?</p>
 </blockquote>
-<p><a href="https://arxiv.org/abs/2412.03487">Shaul et al.&nbsp;(2025)</a> choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for <em>any</em> path.</p>
-<p>The answer has two sides. For the mixture path nothing changes, because the velocity of Part 2 turns out to be the optimal one already. But since the closed form works for any path, the path itself becomes a design choice. The last section uses this to build a path that knows which token values are close to each other.</p>
+<p><a href="https://arxiv.org/abs/2412.03487">Shaul et al.&nbsp;(2025)</a> choose the velocity that minimizes a weighted kinetic energy. For one choice of weights the minimizer has a closed form, and it works for <em>any</em> path with positive probabilities.</p>
+<p>The answer has two sides. For the mixture path nothing changes, because the conditional velocity of Part 2 turns out to be the optimal one already. But since the closed form works for any path, the path itself becomes a design choice. The last section uses this to build a path that knows which token values are close to each other.</p>
 <p>A short reminder of the notation. For a single token, <span class="math inline">\(p_t(x)\)</span> is the probability of the value <span class="math inline">\(x\)</span> at time <span class="math inline">\(t\)</span>, and <span class="math inline">\(u_t(x,z)\)</span> is the rate of the jump from <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>. The <strong>flux</strong> <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span> is the jump rate times the mass at <span class="math inline">\(z\)</span>.</p>
 <section id="many-velocities-give-the-same-path" class="level2">
 <h2 class="anchored" data-anchor-id="many-velocities-give-the-same-path">Many velocities give the same path</h2>
@@ -449,7 +449,7 @@ window.Quarto = {
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="three-states.png" class="img-fluid figure-img" style="width:75.0%" alt="States A, B and C with probabilities 0.4, 0.4 and 0.2. Blue arrows carry 0.04 from A to B, 0.16 from A to C and 0.14 from B to C. Red dashed arrows add 0.1 around the loop A to B to C to A."></p>
-<figcaption>Three states with their probabilities. The blue flows are what the changing probabilities require. The red flow of <span class="math inline">\(0.1\)</span> around the loop changes the velocities but no probability.</figcaption>
+<figcaption>Three states with their probabilities. The blue flows produce the required changes in probability. The red flow of <span class="math inline">\(0.1\)</span> around the loop changes the velocities but no probability.</figcaption>
 </figure>
 </div>
 <p>In the figure, <span class="math inline">\(p_t=(0.4,0.4,0.2)\)</span> and <span class="math inline">\(\dot p_t=(-0.2,-0.1,+0.3)\)</span>, and the blue flows give these net changes. Adding the red flow of <span class="math inline">\(0.1\)</span> around the loop changes no net inflow, so the path is the same. The velocity changes, however. The rate from A to B goes from <span class="math inline">\(0.04/0.4=0.1\)</span> to <span class="math inline">\(0.14/0.4=0.35\)</span>. The loop only sends mass in circles, so a good criterion should penalize it.</p>
@@ -460,8 +460,8 @@ window.Quarto = {
 <p><span class="math display">\[\min_{j\ge0}\int_0^1\sum_{x\ne z}\frac{w_t(x,z)}{p_t(z)}\,j_t(z\to x)^2\,dt\qquad\text{subject to the continuity equation}\]</span></p>
 <p>and the kinetic-optimal velocity is <span class="math inline">\(u_t^\star(x,z)=j_t^\star(z\to x)/p_t(z)\)</span>. Two choices in this problem need a reason.</p>
 <ul>
-<li><strong>Why divide by <span class="math inline">\(p_t(z)\)</span>.</strong> Since <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span>, we have <span class="math inline">\(j_t(z\to x)^2/p_t(z)=p_t(z)\,u_t(x,z)^2\)</span>. This is mass times squared speed, like the kinetic energy <span class="math inline">\(\tfrac12mv^2\)</span>. With <span class="math inline">\(j^2\)</span> alone each term would be <span class="math inline">\(p_t(z)^2\,u_t(x,z)^2\)</span>, so a huge rate out of an almost empty state would cost almost nothing.</li>
-<li><strong>Why <span class="math inline">\(w_t(x,z)=1/p_t(x)\)</span>.</strong> The cost of a flow becomes <span class="math inline">\(j_t(z\to x)^2/\big(p_t(x)\,p_t(z)\big)\)</span>, which is symmetric in <span class="math inline">\(x\)</span> and <span class="math inline">\(z\)</span>. With this symmetric cost the optimum has a closed form. Other weights give a different optimum, usually with no formula. The weight is therefore a design choice.</li>
+<li><strong>Why divide by <span class="math inline">\(p_t(z)\)</span>.</strong> Since <span class="math inline">\(j_t(z\to x)=u_t(x,z)\,p_t(z)\)</span>, we have <span class="math inline">\(j_t(z\to x)^2/p_t(z)=p_t(z)\,u_t(x,z)^2\)</span>. Without the weight, this is mass times squared speed, like the kinetic energy <span class="math inline">\(\tfrac12mv^2\)</span>. With <span class="math inline">\(j^2\)</span> alone each term would be <span class="math inline">\(p_t(z)^2\,u_t(x,z)^2\)</span>, so a huge rate out of an almost empty state would cost almost nothing.</li>
+<li><strong>Why <span class="math inline">\(w_t(x,z)=1/p_t(x)\)</span>.</strong> The cost of a flow becomes <span class="math inline">\(j_t(z\to x)^2/\big(p_t(x)\,p_t(z)\big)\)</span>, which is symmetric in <span class="math inline">\(x\)</span> and <span class="math inline">\(z\)</span>. For a symmetric cost the optimum solves a linear system, and for this cost the system has a closed-form solution. Shaul et al.&nbsp;give a family of such weights and choose this one because its flux stays stable when a probability is close to zero. The weight is therefore a design choice.</li>
 </ul>
 </section>
 <section id="the-closed-form" class="level2">
@@ -499,7 +499,7 @@ window.Quarto = {
 <p><strong>It generates the path.</strong> Using <span class="math inline">\([s]_+-[-s]_+=s\)</span> again,</p>
 <p><span class="math display">\[\sum_z\big[j^\star(z\to x)-j^\star(x\to z)\big]=\sum_z\big[p(z)\,\dot p(x)-\dot p(z)\,p(x)\big]=\dot p(x)\]</span></p>
 <p>because <span class="math inline">\(\sum_zp(z)=1\)</span> and <span class="math inline">\(\sum_z\dot p(z)=0\)</span>.</p>
-<p><strong>What it says.</strong> The ratio <span class="math inline">\(\dot p(x)/p(x)=\partial_t\log p(x)\)</span> is the <em>relative growth rate</em> of state <span class="math inline">\(x\)</span>. Mass flows only from a state with lower relative growth to one with higher relative growth, at a rate proportional to the difference. A flow and its reverse are never both positive, so the optimal flux has no loops.</p>
+<p><strong>What it says.</strong> The ratio <span class="math inline">\(\dot p(x)/p(x)=\partial_t\log p(x)\)</span> is the <em>relative growth rate</em> of state <span class="math inline">\(x\)</span>. Mass flows only from a state with lower relative growth to one with higher relative growth, at a rate proportional to the difference. Along every flow the relative growth rate strictly increases. A loop would have to return to the value it started from, so the optimal flux has no loops.</p>
 </section>
 <section id="checking-the-loop-with-numpy" class="level2">
 <h2 class="anchored" data-anchor-id="checking-the-loop-with-numpy">Checking the loop with NumPy</h2>
@@ -526,7 +526,7 @@ window.Quarto = {
 <span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f"c = </span><span class="sc">{</span>c<span class="sc">}</span><span class="ss">"</span>)</span>
 <span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  net inflow (A, B, C)        :"</span>, net_inflow(jc).<span class="bu">round</span>(<span class="dv">3</span>))</span>
 <span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A :"</span>, jc[rows, cols].<span class="bu">round</span>(<span class="dv">3</span>))</span>
-<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  kinetic energy              :"</span>, kinetic_energy(jc).<span class="bu">round</span>(<span class="dv">3</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"  kinetic energy              :"</span>, kinetic_energy(jc).<span class="bu">round</span>(<span class="dv">4</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <pre class="text"><code>c = 0.0
   net inflow (A, B, C)        : [-0.2 -0.1  0.3]
   flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.04 0.16 0.14 0.  ]
@@ -534,15 +534,15 @@ window.Quarto = {
 c = 0.1
   net inflow (A, B, C)        : [-0.2 -0.1  0.3]
   flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.14 0.16 0.24 0.1 ]
-  kinetic energy              : 1.287
+  kinetic energy              : 1.2875
 c = 0.2
   net inflow (A, B, C)        : [-0.2 -0.1  0.3]
   flux A-&gt;B, A-&gt;C, B-&gt;C, C-&gt;A : [0.24 0.16 0.34 0.2 ]
   kinetic energy              : 2.625</code></pre>
-<p>At <span class="math inline">\(c=0\)</span> the closed form gives exactly the blue flows of the figure. B is losing mass but still receives some from A, because A shrinks faster relative to its probability. Each state gains <span class="math inline">\(c\)</span> and loses <span class="math inline">\(c\)</span> from the loop, so the net inflow is the same for every <span class="math inline">\(c\)</span>, and every one of these fluxes generates the same path. The kinetic energy grows from <span class="math inline">\(0.575\)</span> at <span class="math inline">\(c=0\)</span> to <span class="math inline">\(1.287\)</span> at <span class="math inline">\(c=0.1\)</span> and <span class="math inline">\(2.625\)</span> at <span class="math inline">\(c=0.2\)</span>, so the closed form has the lowest kinetic energy of these fluxes.</p>
+<p>At <span class="math inline">\(c=0\)</span> the closed form gives exactly the blue flows of the figure. B is losing mass but still receives some from A, because A shrinks faster relative to its probability. Each state gains <span class="math inline">\(c\)</span> and loses <span class="math inline">\(c\)</span> from the loop, so the net inflow is the same for every <span class="math inline">\(c\)</span>, and every one of these fluxes generates the same path. The kinetic energy grows from <span class="math inline">\(0.575\)</span> at <span class="math inline">\(c=0\)</span> to <span class="math inline">\(1.2875\)</span> at <span class="math inline">\(c=0.1\)</span> and <span class="math inline">\(2.625\)</span> at <span class="math inline">\(c=0.2\)</span>, so the closed form has the lowest kinetic energy of these fluxes.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
-<p><img src="kinetic-energy.png" class="img-fluid figure-img" style="width:60.0%" alt="A curve of kinetic energy that increases with the loop flow c, with marked points 0.575 at c = 0, 1.287 at c = 0.1 and 2.625 at c = 0.2"></p>
+<p><img src="kinetic-energy.png" class="img-fluid figure-img" style="width:60.0%" alt="A curve of kinetic energy that increases with the loop flow c, with marked points 0.575 at c = 0, 1.2875 at c = 0.1 and 2.625 at c = 0.2"></p>
 <figcaption>Kinetic energy against the loop flow <span class="math inline">\(c\)</span>. The red loop of the first figure is <span class="math inline">\(c=0.1\)</span>.</figcaption>
 </figure>
 </div>
@@ -556,25 +556,25 @@ c = 0.2
 j^\star(x_0\to x_1)&amp;=\big[(1-\kappa_t)\,\dot\kappa_t-(-\dot\kappa_t)\,\kappa_t\big]_+=\dot\kappa_t\\
 j^\star(x_1\to x_0)&amp;=\big[\kappa_t\,(-\dot\kappa_t)-\dot\kappa_t\,(1-\kappa_t)\big]_+=[-\dot\kappa_t]_+=0
 \end{aligned}\]</span></p>
-<p>and all other states have <span class="math inline">\(p=\dot p=0\)</span>, so they receive nothing. The velocity is</p>
+<p>using <span class="math inline">\(\dot\kappa_t\ge0\)</span>. All other states have <span class="math inline">\(p=\dot p=0\)</span>, so the formula gives them no flux. These states are outside the assumption <span class="math inline">\(p_t&gt;0\)</span>, but the conclusion needs no formula there: a state that must stay empty can take no flux, and between <span class="math inline">\(x_0\)</span> and <span class="math inline">\(x_1\)</span> any extra flow in both directions only adds energy. The velocity is</p>
 <p><span class="math display">\[u_t^\star(x_1,x_0)=\frac{j^\star(x_0\to x_1)}{p_t(x_0)}=\frac{\dot\kappa_t}{1-\kappa_t}\]</span></p>
-<p>which is the rate of the conditional velocity of Part 2.</p>
+<p>which is the rate of the conditional velocity of Part 2. There we conditioned on <span class="math inline">\(x_1\)</span> only, and the rate is the same.</p>
 <blockquote class="blockquote">
 <p><strong>The conditional DFM velocity is already kinetic-optimal. What the closed form adds is a velocity for any path with <span class="math inline">\(p_t&gt;0\)</span>. The new freedom is in the path itself.</strong></p>
 </blockquote>
 </section>
 <section id="paths-from-a-distance" class="level2">
 <h2 class="anchored" data-anchor-id="paths-from-a-distance">Paths from a distance</h2>
-<p>Here is a path that uses this freedom. Take a pixel with ten gray levels, <span class="math inline">\(0\)</span> to <span class="math inline">\(9\)</span>, and data value <span class="math inline">\(x_1=7\)</span>. Under the mixture path the level 6 is as wrong as 0, because a position keeps its source value until it jumps straight to <span class="math inline">\(x_1\)</span>. A <strong>metric-induced path</strong> instead moves mass through values close to <span class="math inline">\(x_1\)</span>. Given a distance <span class="math inline">\(d(x,x_1)\ge0\)</span> that is zero only at <span class="math inline">\(x=x_1\)</span>,</p>
+<p>Here is a path that uses this freedom. Take a pixel with ten gray levels, <span class="math inline">\(0\)</span> to <span class="math inline">\(9\)</span>, and data value <span class="math inline">\(x_1=7\)</span>. Under the mixture path the level 6 is as wrong as 0, because a position keeps its source value until it jumps straight to <span class="math inline">\(x_1\)</span>. A <strong>metric-induced path</strong> instead moves the probability through values close to <span class="math inline">\(x_1\)</span>. Given a distance <span class="math inline">\(d(x,x_1)\ge0\)</span> that is zero only at <span class="math inline">\(x=x_1\)</span>,</p>
 <p><span class="math display">\[p_t(x\mid x_1)=\mathrm{softmax}_x\big(-\beta_t\,d(x,x_1)\big)=\frac{e^{-\beta_td(x,x_1)}}{Z_t}\]</span></p>
-<p>The scheduler <span class="math inline">\(\beta_t\)</span> grows from <span class="math inline">\(\beta_0=0\)</span> to <span class="math inline">\(\beta_1=\infty\)</span>. At <span class="math inline">\(\beta_0=0\)</span> every weight is <span class="math inline">\(e^0=1\)</span>, so the source is uniform. As <span class="math inline">\(\beta_t\to\infty\)</span>, all mass moves to <span class="math inline">\(x_1\)</span>. At every time, a value closer to <span class="math inline">\(x_1\)</span> has a higher probability than a value farther from it.</p>
+<p>The scheduler <span class="math inline">\(\beta_t\)</span> grows from <span class="math inline">\(\beta_0=0\)</span> to <span class="math inline">\(\beta_1=\infty\)</span>. At <span class="math inline">\(\beta_0=0\)</span> every weight is <span class="math inline">\(e^0=1\)</span>, so the source is uniform. As <span class="math inline">\(\beta_t\to\infty\)</span>, all mass moves to <span class="math inline">\(x_1\)</span>. Whenever <span class="math inline">\(\beta_t&gt;0\)</span>, a value closer to <span class="math inline">\(x_1\)</span> has a higher probability than a value farther from it.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="metric-path.png" class="img-fluid figure-img" alt="Three bar charts over the gray levels 0 to 9. At beta = 0 all levels have probability 0.1. At beta = 0.5 the mass is concentrated around level 7. At beta = 2 level 7 has probability 0.76."></p>
 <figcaption>A metric-induced path on ten gray levels with data value <span class="math inline">\(x_1=7\)</span> and <span class="math inline">\(d(x,x_1)=\lvert x-7\rvert\)</span>, at three values of <span class="math inline">\(\beta_t\)</span>.</figcaption>
 </figure>
 </div>
-<p>The far levels empty first. The neighbors 6 and 8 fill up and then hand their mass to 7. Mass passes through nearby values, as in continuous diffusion.</p>
+<p>The far levels empty first. The neighbors 6 and 8 fill up and then hand their mass to 7. So the probability passes through nearby values. The jumps themselves are not local: a token can jump to any closer value, including <span class="math inline">\(x_1\)</span> directly.</p>
 <p><strong>Its velocity.</strong> Since <span class="math inline">\(\log p_t(x\mid x_1)=-\beta_t\,d(x,x_1)-\log Z_t\)</span>, the closed form gives</p>
 <p><span class="math display">\[\begin{aligned}
 u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\partial_t\log p_t(z\mid x_1)\big]_+\\
@@ -588,7 +588,7 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
 <li>Take one Euler step toward it: <span class="math inline">\(X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^\star(\cdot,X_t^i\mid X_1^i)\)</span>.</li>
 </ol>
 <p>Since <span class="math inline">\(X_1\)</span> is guessed again at every step, an early wrong guess can be corrected later.</p>
-<p>On CIFAR-10, with each pixel value as a token and <span class="math inline">\(d(x,y)=\lvert x-y\rvert\)</span>, Shaul et al.&nbsp;(2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>). Text has no natural distance between tokens, so their text experiments keep the mixture path.</p>
+<p>On CIFAR-10, with each pixel value as a token and a distance based on <span class="math inline">\(\lvert x-y\rvert\)</span>, Shaul et al.&nbsp;(2025) report an FID of 3.43 for this path, against 3.63 for DFM with the mask source (<a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>). Their text experiments use mixture paths, not a metric-induced path. For text there is no obvious distance between tokens.</p>
 </section>
 <section id="takeaways-from-the-series" class="level2">
 <h2 class="anchored" data-anchor-id="takeaways-from-the-series">Takeaways from the series</h2>
@@ -596,8 +596,8 @@ u_t^\star(x,z\mid x_1)&amp;=p_t(x\mid x_1)\big[\partial_t\log p_t(x\mid x_1)-\pa
 <li><p><strong>Discrete flow matching moves probability, not points.</strong> A token cannot move a little, but the probability of where it is can. A velocity generates a path when it satisfies the rate conditions and the continuity equation.</p></li>
 <li><p><strong>The mixture path picks one endpoint per position.</strong> Its conditional velocity sends a token straight to its data token at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>.</p></li>
 <li><p><strong>The network only learns a denoiser.</strong> Averaging the conditional velocity over the unknown data replaces <span class="math inline">\(\delta_{x_1}\)</span> by the denoiser <span class="math inline">\(p_{1\mid t}\)</span>. Training is a plain cross-entropy loss.</p></li>
-<li><p><strong>An exact denoiser is not enough.</strong> Tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data. A corrector keeps the distribution and can revise a wrong token.</p></li>
-<li><p><strong>A path does not fix its velocity.</strong> Minimizing the kinetic energy with weights <span class="math inline">\(1/p_t(x)\)</span> gives a closed-form velocity for any path with <span class="math inline">\(p_t&gt;0\)</span>. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path it jumps only closer to the data value.</p></li>
+<li><p><strong>With a finite step, an exact denoiser is not enough.</strong> Tokens revealed in the same step are sampled independently, so together they can form a sequence that is never in the data. A corrector keeps the correct distribution stationary and can revise a wrong token.</p></li>
+<li><p><strong>A path does not fix its velocity.</strong> Minimizing the kinetic energy with weights <span class="math inline">\(1/p_t(x)\)</span> gives a closed-form velocity for any path with <span class="math inline">\(p_t&gt;0\)</span>. For the conditional mixture path it is the DFM velocity again, and for a metric-induced path the conditional velocity jumps only to values closer to <span class="math inline">\(x_1\)</span>.</p></li>
 </ol>
 <p>Looking back over the three posts, what I find most striking is how little the network has to change. With a mask source or a uniform source, with the mixture path or a metric-induced path, it learns the same object: the denoiser. The path and the sampler are design choices around it.</p>
 <p>The series leaves out parts of the lecture: the couplings of source and data, the text experiments, <span class="math inline">\(\tau\)</span>-leaping, and Edit Flows (<a href="https://arxiv.org/abs/2506.09018">Havasi et al., 2025</a>), which let the sequence length change.</p>

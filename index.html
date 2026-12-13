@@ -456,7 +456,7 @@ window.Quarto = {
 
 <div class="quarto-listing quarto-listing-container-default" id="listing-listing">
 <div class="list quarto-listing-default">
-<div class="quarto-post image-right" data-index="0" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688120000" data-listing-file-modified-sort="1797167829223" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2088">
+<div class="quarto-post image-right" data-index="0" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688120000" data-listing-file-modified-sort="1797168634535" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="12" data-listing-word-count-sort="2217">
 <div class="thumbnail"><a href="./posts/discrete-flow-matching-part-3/index.html" class="no-external">
 
 <img loading="lazy" src="./posts/discrete-flow-matching-part-3/three-states.png" class="thumbnail-image" alt="Three states with probability flowing between them, and an extra loop of flow that changes no probability">
@@ -476,7 +476,7 @@ window.Quarto = {
 
 </div>
 <div class="delink listing-description"><a href="./posts/discrete-flow-matching-part-3/index.html" class="no-external">
-<p>A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path, and that makes room for paths that use the distance between token values.</p>
+<p>A probability path fixes only the net flow into each state, so many velocities generate it. Minimizing a weighted kinetic energy picks one of them in closed form, for any path with positive probabilities, and that makes room for paths that use the distance between token values.</p>
 </a></div>
 </div>
 <div class="metadata">
@@ -487,11 +487,11 @@ Dec 8, 2026
 <div class="listing-author">
 Jiwoo Shin
 </div>
-<div class="listing-reading-time">11 min</div>
+<div class="listing-reading-time">12 min</div>
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="1" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688060000" data-listing-file-modified-sort="1797167829223" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="10" data-listing-word-count-sort="1988">
+<div class="quarto-post image-right" data-index="1" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688060000" data-listing-file-modified-sort="1797168593380" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2196">
 <div class="thumbnail"><a href="./posts/discrete-flow-matching-part-2/index.html" class="no-external">
 
 <img loading="lazy" src="./posts/discrete-flow-matching-part-2/two-runs.png" class="thumbnail-image" alt="Two sampling runs on two tokens: revealed at different steps they agree, revealed at the same step they can disagree">
@@ -522,11 +522,11 @@ Dec 8, 2026
 <div class="listing-author">
 Jiwoo Shin
 </div>
-<div class="listing-reading-time">10 min</div>
+<div class="listing-reading-time">11 min</div>
 </a>
 </div>
 </div>
-<div class="quarto-post image-right" data-index="2" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688000000" data-listing-file-modified-sort="1797167829223" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="9" data-listing-word-count-sort="1638">
+<div class="quarto-post image-right" data-index="2" data-categories="UmVzZWFyY2glMkNEaWZmdXNpb24lMkNGbG93LU1hdGNoaW5n" data-listing-date-sort="1796688000000" data-listing-file-modified-sort="1797168507937" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="9" data-listing-word-count-sort="1745">
 <div class="thumbnail"><a href="./posts/discrete-flow-matching-part-1/index.html" class="no-external">
 
 <img loading="lazy" src="./posts/discrete-flow-matching-part-1/mixture-path.png" class="thumbnail-image" alt="A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens">
@@ -546,7 +546,7 @@ Jiwoo Shin
 
 </div>
 <div class="delink listing-description"><a href="./posts/discrete-flow-matching-part-1/index.html" class="no-external">
-<p>Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.</p>
+<p>Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.</p>
 </a></div>
 </div>
 <div class="metadata">

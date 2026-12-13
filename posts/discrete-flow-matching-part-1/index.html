@@ -8,7 +8,7 @@
 
 <meta name="author" content="Jiwoo Shin">
 <meta name="dcterms.date" content="2026-12-08">
-<meta name="description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
+<meta name="description" content="Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 
 <title>Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin</title>
 <style>
@@ -282,14 +282,14 @@ window.Quarto = {
 
 <link rel="stylesheet" href="../../styles.css?v=2bf8b9216a">
 <meta property="og:title" content="Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin">
-<meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
+<meta property="og:description" content="Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 <meta property="og:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
 <meta property="og:site_name" content="Jiwoo Shin">
 <meta property="og:image:height" content="571">
 <meta property="og:image:width" content="1311">
 <meta property="og:image:alt" content="A four-token sentence going from source to data under the mixture path, once from an all-mask source and once from random tokens">
 <meta name="twitter:title" content="Discrete Flow Matching Part 1: Mixture Path and Probability Velocity – Jiwoo Shin">
-<meta name="twitter:description" content="Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
+<meta name="twitter:description" content="Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.">
 <meta name="twitter:image" content="https://jiwooshin-kr.github.io/blog/posts/discrete-flow-matching-part-1/mixture-path.png">
 <meta name="twitter:image-height" content="571">
 <meta name="twitter:image-width" content="1311">
@@ -341,7 +341,7 @@ window.Quarto = {
             <p class="subtitle lead">How do you flow when a token can only jump? Move probability, not points.</p>
                   <div>
         <div class="description">
-          Flow matching needs a probability path and a velocity that generates it, but a token cannot be averaged or moved a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.
+          Flow matching needs a probability path and a velocity that generates it, but the average of two tokens is not a token, and a token cannot move a little. This post rebuilds both ingredients for tokens and derives the discrete continuity equation, with proofs.
         </div>
       </div>
                           <div class="quarto-categories">
@@ -399,8 +399,8 @@ window.Quarto = {
 
 
 
-<p>Flow matching made continuous generative models simpler. We pick any source distribution, connect it to the data by a straight line, and learn the velocity that moves a sample along the line. Can we do the same for text?</p>
-<p>The difficulty is that a token is not a point in space. We cannot average “tea” and “coffee”, and we cannot move “tea” a little toward “coffee”. A token can only stay or jump.</p>
+<p>Flow matching made continuous generative models simpler. We pick any source distribution, connect each source sample to a data sample by a straight line, and learn the average velocity of the lines that pass through each point. Can we do the same for text?</p>
+<p>The difficulty is that tokens live in a discrete set, not in a continuous space. There is nothing between “tea” and “coffee”: their average is not a token, and we cannot move “tea” a little toward “coffee”. A token can only stay or jump.</p>
 <p>Discrete Flow Matching (DFM, <a href="https://arxiv.org/abs/2407.15595">Gat et al., 2024</a>) keeps the idea of flow matching and changes two formulas:</p>
 <blockquote class="blockquote">
 <p><strong>Instead of averaging the two endpoints, each token picks one of them. Instead of moving a point, the velocity moves probability.</strong></p>
@@ -419,19 +419,19 @@ window.Quarto = {
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="song2021-fig1.png" class="img-fluid figure-img" alt="Data on the left is turned into noise on the right by a forward SDE, and a reverse SDE turns noise back into data"></p>
-<figcaption>Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by running it in reverse. Figure 1 of Song et al.&nbsp;(2021).</figcaption>
+<figcaption>Continuous diffusion. A forward equation, chosen in advance, turns data into noise, and the model generates by solving the reverse equation, which needs the score. Figure 1 of Song et al.&nbsp;(2021).</figcaption>
 </figure>
 </div>
-<p>A continuous <em>diffusion</em> model (<a href="https://arxiv.org/abs/2011.13456">Song et al., 2021</a>) starts from a forward process that turns data into noise. We must choose two things for it. The first is <em>how</em> noise is added at each time, set by <span class="math inline">\(g(t)\)</span> in the forward equation <span class="math inline">\(\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w\)</span>. The second is <em>where</em> the process ends: a horizon <span class="math inline">\(T\)</span> large enough that <span class="math inline">\(p_T\)</span> is close to a prior we can sample.</p>
+<p>A continuous <em>diffusion</em> model (<a href="https://arxiv.org/abs/2011.13456">Song et al., 2021</a>) starts from a forward process that turns data into noise. We must choose two things for it. The first is <em>how</em> noise is added at each time, set by the drift <span class="math inline">\(\mathbf f\)</span> and the noise scale <span class="math inline">\(g(t)\)</span> in the forward equation <span class="math inline">\(\mathrm d\mathbf x=\mathbf f(\mathbf x,t)\,\mathrm dt+g(t)\,\mathrm d\mathbf w\)</span>. The second is <em>where</em> the process ends: a horizon <span class="math inline">\(T\)</span> large enough that <span class="math inline">\(p_T\)</span> is close to a prior we can sample.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
 <p><img src="liu2023-fig2ab.png" class="img-fluid figure-img" style="width:75.0%" alt="Left: straight lines connecting samples of two distributions, crossing each other. Right: the paths of the induced flow, which do not cross"></p>
 <figcaption>Continuous flow. Left: linear interpolation between samples of two distributions. Right: the flow it induces. Panels (a) and (b) of Figure 2 of Liu et al.&nbsp;(2023).</figcaption>
 </figure>
 </div>
-<p>A continuous <em>flow</em> model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) needs neither. We choose any source distribution, draw a source sample <span class="math inline">\(X_0\)</span> and a data sample <span class="math inline">\(X_1\)</span>, and <em>define</em> the states in between by interpolation:</p>
+<p>A continuous <em>flow</em> model (<a href="https://arxiv.org/abs/2210.02747">Lipman et al., 2023</a>; <a href="https://arxiv.org/abs/2209.03003">Liu et al., 2023</a>) needs no forward process. We choose a source distribution, which Liu et al.&nbsp;allow to be arbitrary, and the path reaches it exactly at <span class="math inline">\(t=0\)</span>. We draw a source sample <span class="math inline">\(X_0\)</span> and a data sample <span class="math inline">\(X_1\)</span>, and <em>define</em> the states in between by interpolation:</p>
 <p><span class="math display">\[X_t=(1-t)\,X_0+t\,X_1,\qquad u_t(x\mid x_0,x_1)=x_1-x_0\]</span></p>
-<p>The distributions <span class="math inline">\(p_t\)</span> of <span class="math inline">\(X_t\)</span> form the <strong>probability path</strong>, and the field <span class="math inline">\(u_t\)</span> that moves samples along it is the <strong>velocity</strong>. The model learns the velocity and samples by integrating <span class="math inline">\(\dot X_t=u_t(X_t)\)</span> from <span class="math inline">\(t=0\)</span> to <span class="math inline">\(t=1\)</span>.</p>
+<p>The distributions <span class="math inline">\(p_t\)</span> of <span class="math inline">\(X_t\)</span> form the <strong>probability path</strong>. The <strong>velocity</strong> is the field <span class="math inline">\(u_t(x)=\mathbb E[X_1-X_0\mid X_t=x]\)</span>, the average of <span class="math inline">\(x_1-x_0\)</span> over all pairs whose line passes through <span class="math inline">\(x\)</span> at time <span class="math inline">\(t\)</span>. The model learns this field and samples by integrating <span class="math inline">\(\dot X_t=u_t(X_t)\)</span> from <span class="math inline">\(t=0\)</span> to <span class="math inline">\(t=1\)</span>.</p>
 <p>So flow matching has two ingredients: a probability path between two endpoints, and a velocity that generates it. Neither formula works for tokens. Tokens cannot be added or scaled, so the interpolation is not defined. A token can only stay or jump, so <span class="math inline">\(\dot X_t\)</span> is not defined either.</p>
 </section>
 <section id="notation" class="level2">
@@ -446,7 +446,7 @@ window.Quarto = {
 </section>
 <section id="the-mixture-path" class="level2">
 <h2 class="anchored" data-anchor-id="the-mixture-path">The mixture path</h2>
-<p>The first ingredient is the path. Two tokens cannot be averaged, but a position can choose between them. At time <span class="math inline">\(t\)</span>, each position takes its data value with probability <span class="math inline">\(\kappa_t\)</span> and keeps its source value otherwise. The <strong>scheduler</strong> <span class="math inline">\(\kappa_t\)</span> is non-decreasing with <span class="math inline">\(\kappa_0=0\)</span> and <span class="math inline">\(\kappa_1=1\)</span>. Given a source sequence <span class="math inline">\(x_0\)</span> and a data sequence <span class="math inline">\(x_1\)</span>, the path at position <span class="math inline">\(i\)</span> is</p>
+<p>The first ingredient is the path. The average of two tokens is not a token, but a position can choose between them. At time <span class="math inline">\(t\)</span>, each position takes its data value with probability <span class="math inline">\(\kappa_t\)</span> and keeps its source value otherwise. The <strong>scheduler</strong> <span class="math inline">\(\kappa_t\)</span> is non-decreasing with <span class="math inline">\(\kappa_0=0\)</span> and <span class="math inline">\(\kappa_1=1\)</span>. Given a source sequence <span class="math inline">\(x_0\)</span> and a data sequence <span class="math inline">\(x_1\)</span>, the path at position <span class="math inline">\(i\)</span> is</p>
 <p><span class="math display">\[p_t(x^i\mid x_0,x_1)=(1-\kappa_t)\,\delta_{x_0^i}(x^i)+\kappa_t\,\delta_{x_1^i}(x^i)\]</span></p>
 <p>and the positions are independent given <span class="math inline">\((x_0,x_1)\)</span>. This is the <strong>mixture path</strong>.</p>
 <table class="caption-top table">
@@ -493,7 +493,7 @@ window.Quarto = {
 <p><span class="math display">\[X_{t+h}=X_t+h\,u_t(X_t)\]</span></p>
 <p>A token cannot move by a small amount. What can change by an amount proportional to <span class="math inline">\(h\)</span> is the <em>probability</em> of where the token is after the step. So DFM moves the <strong>probability</strong>. Its Euler step at position <span class="math inline">\(i\)</span> is</p>
 <p><span class="math display">\[X^i_{t+h}\sim\delta_{X_t^i}(\cdot)+h\,u_t^i(\cdot,X_t)\]</span></p>
-<p>The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds <span class="math inline">\(h\)</span> times the <strong>probability velocity</strong> <span class="math inline">\(u_t^i(\cdot,X_t)\)</span>. Its entry <span class="math inline">\(u_t^i(x^i,z)\)</span> is the rate at which position <span class="math inline">\(i\)</span> jumps from its current value <span class="math inline">\(z^i\)</span> to <span class="math inline">\(x^i\)</span>, given the current sequence <span class="math inline">\(z\)</span>. Note the order: the target comes first.</p>
+<p>The right-hand side is a vector over the vocabulary. It starts from the one-hot vector at the current token and adds <span class="math inline">\(h\)</span> times the <strong>probability velocity</strong> <span class="math inline">\(u_t^i(\cdot,X_t)\)</span>. Its entry <span class="math inline">\(u_t^i(x^i,z)\)</span> is the rate at which position <span class="math inline">\(i\)</span> jumps from its current value <span class="math inline">\(z^i\)</span> to <span class="math inline">\(x^i\)</span>, given the current sequence <span class="math inline">\(z\)</span>. Note the order: the target comes first. All positions are updated in the same step, each drawn independently given <span class="math inline">\(X_t\)</span>.</p>
 <p>When only one position is involved, I drop the superscript and write <span class="math inline">\(u_t(x,z)\)</span> for the rate of the jump from <span class="math inline">\(z\)</span> to <span class="math inline">\(x\)</span>.</p>
 <p><strong>Rate conditions.</strong> For the step to be a probability distribution, the velocity must satisfy</p>
 <p><span class="math display">\[u_t(x,z)\ge0\quad\text{for }x\ne z,\qquad\sum_xu_t(x,z)=0\]</span></p>
@@ -511,31 +511,31 @@ window.Quarto = {
 </section>
 <section id="the-continuity-equation" class="level2">
 <h2 class="anchored" data-anchor-id="the-continuity-equation">The continuity equation</h2>
-<p>The Euler step tells us how one token moves. When does a velocity produce the path we chose? In continuous space a velocity <em>generates</em> a path when the two satisfy the continuity equation <span class="math inline">\(\dot p_t+\mathrm{div}(p_tu_t)=0\)</span>. The discrete version, for a single token, is</p>
+<p>The Euler step tells us how one token moves. When does a velocity produce the path we chose? We say that <span class="math inline">\(u_t\)</span> <em>generates</em> <span class="math inline">\(p_t\)</span> if one Euler step from <span class="math inline">\(X_t\sim p_t\)</span> gives <span class="math inline">\(X_{t+h}\sim p_{t+h}\)</span>, up to an error <span class="math inline">\(o(h)\)</span> that vanishes faster than <span class="math inline">\(h\)</span>. In continuous space this holds when the two satisfy the continuity equation <span class="math inline">\(\dot p_t+\mathrm{div}(p_tu_t)=0\)</span>. The discrete version, for a single token, is</p>
 <p><span class="math display">\[\dot p_t(x)=\sum_zu_t(x,z)\,p_t(z)\]</span></p>
 <p>It is also called the Kolmogorov forward equation.</p>
 <blockquote class="blockquote">
 <p><strong>A velocity generates a path when it satisfies the rate conditions and the continuity equation.</strong></p>
 </blockquote>
-<div class="callout callout-style-default callout-note callout-titled" title="Derivation from one Euler step">
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>Derivation from one Euler step
+<span class="screen-reader-only">Note</span>Proof
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
 <div id="callout-1" class="callout-1-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<p>Let <span class="math inline">\(o(h)\)</span> be a term with <span class="math inline">\(o(h)/h\to0\)</span> as <span class="math inline">\(h\to0\)</span>. It collects what the one-step rule leaves out, such as jumping twice within one step.</p>
+<p>Let <span class="math inline">\(X_t\sim p_t\)</span> and take one Euler step. The rate conditions make the step a probability distribution when <span class="math inline">\(h\)</span> is small. The distribution after the step is</p>
 <p><span class="math display">\[\begin{aligned}
-p_{t+h}(x)&amp;=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
-&amp;=\sum_z\big[\delta_z(x)+h\,u_t(x,z)+o(h)\big]\,p_t(z)\\
-&amp;=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)+o(h)
+\sum_z\big[\delta_z(x)+h\,u_t(x,z)\big]\,p_t(z)&amp;=p_t(x)+h\sum_zu_t(x,z)\,p_t(z)\\
+&amp;=p_t(x)+h\,\dot p_t(x)\\
+&amp;=p_{t+h}(x)+o(h)
 \end{aligned}\]</span></p>
-<p>Subtracting <span class="math inline">\(p_t(x)\)</span>, dividing by <span class="math inline">\(h\)</span> and letting <span class="math inline">\(h\to0\)</span> gives the continuity equation.</p>
+<p>The second line is the continuity equation, and the third is the definition of the derivative.</p>
 </div>
 </div>
 </div>
@@ -579,7 +579,7 @@ p_{t+h}(x)&amp;=\sum_z\Pr(X_{t+h}=x\mid X_t=z)\,p_t(z)\\
 <ul>
 <li><strong>A token cannot be interpolated, so each position picks an endpoint.</strong> Under the mixture path, a position holds its data token with probability <span class="math inline">\(\kappa_t\)</span> and its source token otherwise.</li>
 <li><strong>A token cannot move a little, so the velocity moves probability.</strong> The probability velocity is a set of jump rates. One Euler step adds <span class="math inline">\(h\)</span> times these rates to the one-hot vector of the current token.</li>
-<li><strong>The continuity equation is the test.</strong> A velocity generates a path when it satisfies the rate conditions and the mass at every token value changes by its inflow minus its outflow.</li>
+<li><strong>The continuity equation is the test.</strong> A velocity generates a path when it satisfies the rate conditions and, at every token value, the rate of change of <span class="math inline">\(p_t\)</span> equals the inflow minus the outflow that the velocity produces.</li>
 </ul>
 </section>
 <section id="what-comes-next" class="level2">

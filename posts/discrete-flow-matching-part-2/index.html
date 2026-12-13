@@ -459,7 +459,7 @@ window.Quarto = {
 </div>
 <div id="callout-1" class="callout-1-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<p><em>Rate conditions.</em> For <span class="math inline">\(x\ne z\)</span> the entry is <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0\)</span>, because <span class="math inline">\(\dot\kappa_t\ge0\)</span> and <span class="math inline">\(1-\kappa_t&gt;0\)</span> for <span class="math inline">\(t&lt;1\)</span>. Summing over <span class="math inline">\(x\)</span> gives <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0\)</span>.</p>
+<p><em>Rate conditions.</em> For <span class="math inline">\(x\ne z\)</span> the entry is <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}\delta_{x_1}(x)\ge0\)</span>, because <span class="math inline">\(\dot\kappa_t\ge0\)</span> and we assume <span class="math inline">\(\kappa_t&lt;1\)</span> for <span class="math inline">\(t&lt;1\)</span>. Summing over <span class="math inline">\(x\)</span> gives <span class="math inline">\(\frac{\dot\kappa_t}{1-\kappa_t}(1-1)=0\)</span>.</p>
 <p><em>Continuity equation.</em> Averaging the mixture path over <span class="math inline">\(x_0\)</span> gives the path given the data,</p>
 <p><span class="math display">\[p_t(x\mid x_1)=(1-\kappa_t)\,p_0(x\mid x_1)+\kappa_t\,\delta_{x_1}(x)\]</span></p>
 <p>where <span class="math inline">\(p_0(x\mid x_1)\)</span> is the distribution of the source token given the data. Differentiate in <span class="math inline">\(t\)</span>:</p>
@@ -474,7 +474,7 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p><strong>What it says.</strong> Under the mixture path, switching from <span class="math inline">\(x_0\)</span> to <span class="math inline">\(x_1\)</span> happens once and is never undone. If the token has not switched (<span class="math inline">\(z\ne x_1\)</span>), it jumps <em>straight to the data token</em> at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>, and nowhere else. This rate is the probability of switching now, given not switched yet. If the token has switched (<span class="math inline">\(z=x_1\)</span>), the bracket is zero and it stays.</p>
+<p><strong>What it says.</strong> Under the mixture path, switching from <span class="math inline">\(x_0\)</span> to <span class="math inline">\(x_1\)</span> happens once and is never undone. If the current token is not the data token (<span class="math inline">\(z\ne x_1\)</span>), it has not switched yet, and it jumps <em>straight to the data token</em> at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>, and nowhere else. This rate is the probability per unit time of switching now, given not switched yet. If <span class="math inline">\(z=x_1\)</span>, the bracket is zero and the token stays.</p>
 </section>
 <section id="averaging-over-the-data-gives-the-denoiser" class="level2">
 <h2 class="anchored" data-anchor-id="averaging-over-the-data-gives-the-denoiser">Averaging over the data gives the denoiser</h2>
@@ -507,7 +507,8 @@ window.Quarto = {
 &amp;=\sum_z\frac{\dot\kappa_t}{1-\kappa_t}\big[p_{1\mid t}(x\mid z)-\delta_z(x)\big]\,p_t(z)\\
 &amp;=\sum_zu_t^i(x,z)\,p_t(z)
 \end{aligned}\]</span></p>
-<p>The second line is the continuity equation given <span class="math inline">\(x_1\)</span>, and the third is Bayes’ rule. So the marginal path at position <span class="math inline">\(i\)</span> satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.</p>
+<p>The second line is the continuity equation given <span class="math inline">\(x_1\)</span>. There <span class="math inline">\(z\)</span> was one token and here it is the whole sequence, but the conditional velocity depends on <span class="math inline">\(z\)</span> only through <span class="math inline">\(z^i\)</span>, so the sum over the other positions changes nothing. The third line is Bayes’ rule. So the marginal path at position <span class="math inline">\(i\)</span> satisfies the continuity equation with the marginal velocity. The rate conditions also hold, because the bracket in the third line is an average of conditional velocities.</p>
+<p>This is the statement for one position. For the path of the whole sequence the argument is the same, but it conditions on the pair <span class="math inline">\((x_0,x_1)\)</span>, under which the positions are independent (Gat et al., 2024).</p>
 </div>
 </div>
 </div>
@@ -529,7 +530,7 @@ window.Quarto = {
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>logits <span class="op">=</span> model(xt, t)                     <span class="co"># one row of logits per position</span></span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>loss <span class="op">=</span> cross_entropy(logits, x1).<span class="bu">sum</span>()    <span class="co"># predict the data token everywhere</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy with a weight on each <span class="math inline">\(t\)</span>. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM does not need a likelihood, so it uses the plain cross-entropy. At every <span class="math inline">\(t\)</span> the cross-entropy is minimized by the true denoiser, so both losses have the same minimizer.</p>
+<p>The loss has no time weight. Masked diffusion minimizes the negative ELBO, which is the same cross-entropy on the masked positions with a weight on each <span class="math inline">\(t\)</span>. It keeps the weight because the loss is then a bound on the negative log-likelihood. DFM only needs the denoiser, so it uses the plain cross-entropy. At every <span class="math inline">\(t\)</span> the cross-entropy is minimized by the true denoiser, so with enough capacity both losses have the same minimizer.</p>
 </section>
 <section id="sampling" class="level2">
 <h2 class="anchored" data-anchor-id="sampling">Sampling</h2>
@@ -538,7 +539,7 @@ window.Quarto = {
 \delta_{X_t^i}+h\,u_t^i(\cdot,X_t)&amp;=\delta_{X_t^i}+h\,\frac{\dot\kappa_t}{1-\kappa_t}\Big[p_{1\mid t}(\cdot\mid X_t)-\delta_{X_t^i}\Big]\\
 &amp;=(1-\gamma)\,\delta_{X_t^i}+\gamma\,p_{1\mid t}(\cdot\mid X_t),\qquad\gamma=\frac{h\,\dot\kappa_t}{1-\kappa_t}
 \end{aligned}\]</span></p>
-<p>So a position is redrawn from the denoiser with probability <span class="math inline">\(\gamma\)</span>, and otherwise it keeps its token. As a sketch, again with <span class="math inline">\(\kappa_t=t\)</span>:</p>
+<p>So a position is redrawn from the denoiser with probability <span class="math inline">\(\gamma\)</span>, and otherwise it keeps its token. This needs <span class="math inline">\(\gamma\le1\)</span>, which always holds for <span class="math inline">\(\kappa_t=t\)</span>. As a sketch with this scheduler:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> sample_source(N)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(n):</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    t <span class="op">=</span> k <span class="op">/</span> n</span>
@@ -546,11 +547,12 @@ window.Quarto = {
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    gamma <span class="op">=</span> (<span class="dv">1</span> <span class="op">/</span> n) <span class="op">/</span> (<span class="dv">1</span> <span class="op">-</span> t)             <span class="co"># h * kappa_dot / (1 - kappa)</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    jump <span class="op">=</span> rng.random(N) <span class="op">&lt;</span> gamma          <span class="co"># which positions are redrawn</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    x <span class="op">=</span> np.where(jump, sample_each_row(probs), x)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. Revealed tokens are simply copied, and the sampler is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
+<p><strong>The source decides which tokens can still change.</strong> With a mask source, a revealed token is the data token itself. At a revealed position the denoiser is the one-hot vector at that token, and the velocity is zero. So with an exact denoiser revealed tokens are simply copied, and a learned network is made to copy them. For <span class="math inline">\(\kappa_t=t\)</span> this is the masked-diffusion sampler. With a uniform source, a token may still be a random source token, so every position can still change.</p>
 </section>
 <section id="an-exact-denoiser-is-not-enough" class="level2">
 <h2 class="anchored" data-anchor-id="an-exact-denoiser-is-not-enough">An exact denoiser is not enough</h2>
-<p>The denoiser gives one distribution per position, <span class="math inline">\(p_{1\mid t}(x^i\mid X_t)\)</span>. The Euler step updates all positions in parallel from the same <span class="math inline">\(X_t\)</span>, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other. This is a problem of the sampler, not of the network, and it remains when the denoiser is exact.</p>
+<p>The denoiser gives one distribution per position, <span class="math inline">\(p_{1\mid t}(x^i\mid X_t)\)</span>. The Euler step updates all positions in parallel from the same <span class="math inline">\(X_t\)</span>, so tokens that change in the same step are drawn independently of each other. But the tokens of a data sequence depend on each other.</p>
+<p>This is an error of the finite time step, not of the network. In continuous time two positions never jump at the same instant, and the exact velocity generates the path exactly. A finite step lets several positions jump from the same <span class="math inline">\(X_t\)</span>, and the denoiser gives one distribution per position, not their joint distribution. So the error remains when the denoiser is exact.</p>
 <p>A small example makes this concrete. Take two positions and data “AA” or “BB”, each with probability <span class="math inline">\(1/2\)</span>, so the two tokens always agree. Use the mask source and assume the denoiser is exact. A masked position copies the other token if it is revealed, and otherwise guesses A or B with probability <span class="math inline">\(1/2\)</span> each.</p>
 <div class="quarto-figure quarto-figure-center">
 <figure class="figure">
@@ -606,7 +608,7 @@ window.Quarto = {
 </div>
 <div id="callout-4" class="callout-4-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
+<p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span> and <span class="math inline">\(q_t(x)&gt;0\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
 <p><span class="math display">\[\begin{aligned}
 \sum_xq_t(x)\,\hat R_t(x,y)&amp;=\sum_{x\ne y}q_t(y)\,R_t(y,x)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
 &amp;=-q_t(y)\,R_t(y,y)-\sum_{x\ne y}q_t(x)\,R_t(x,y)\\
@@ -616,10 +618,10 @@ window.Quarto = {
 </div>
 </div>
 </div>
-<p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector leaves the distribution at time <span class="math inline">\(t\)</span> unchanged, but it can still change the sequence: a wrong token can be masked again and then predicted again. Each corrector step costs one more network call.</p>
-<p><strong>The flow view.</strong> The same idea appears in discrete flow models (<a href="https://arxiv.org/abs/2402.04997">Campbell et al., 2024</a>). Take a rate <span class="math inline">\(R_t^*\)</span> that generates <span class="math inline">\(p_t\)</span>, and add a rate <span class="math inline">\(R_t^{\mathrm{DB}}\)</span> that is in <em>detailed balance</em> with <span class="math inline">\(p_t\)</span>:</p>
+<p>The noising rate adds noise and the generating rate removes it at the same speed. So the corrector does not change the correct distribution <span class="math inline">\(q_t\)</span>. When the samples have drifted away from <span class="math inline">\(q_t\)</span>, corrector steps move their distribution back toward it, as in MCMC: a wrong token can be masked again and then predicted again. With a learned rate this holds only approximately. Each corrector step costs one more network call.</p>
+<p><strong>The flow view.</strong> The same idea appears in discrete flow models (<a href="https://arxiv.org/abs/2402.04997">Campbell et al., 2024</a>). There time runs from noise to data again, and <span class="math inline">\(R_t(i,j)\)</span> is still the rate of the jump <span class="math inline">\(i\to j\)</span>. Take a rate <span class="math inline">\(R_t^*\)</span> that generates <span class="math inline">\(p_t\)</span>, and add a rate <span class="math inline">\(R_t^{\mathrm{DB}}\)</span> that is in <em>detailed balance</em> with <span class="math inline">\(p_t\)</span>:</p>
 <p><span class="math display">\[R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)\]</span></p>
-<p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
+<p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The paper states detailed balance for the path given <span class="math inline">\(x_1\)</span>; averaging over <span class="math inline">\(x_1\)</span> gives this form. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
@@ -644,7 +646,7 @@ window.Quarto = {
 <ul>
 <li><strong>With the data known, the velocity is simple.</strong> A token that has not switched yet jumps straight to its data token, at rate <span class="math inline">\(\dot\kappa_t/(1-\kappa_t)\)</span>.</li>
 <li><strong>With the data unknown, the denoiser takes its place.</strong> The marginal velocity is the same formula with <span class="math inline">\(p_{1\mid t}\)</span> in place of the data token. So the network learns only the denoiser, with a plain cross-entropy loss.</li>
-<li><strong>The sampler is not exact, even when the denoiser is.</strong> Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token without changing the distribution.</li>
+<li><strong>The sampler is not exact, even when the denoiser is.</strong> Tokens revealed in the same step are sampled independently. Smaller steps make this rarer, and a corrector can revise a wrong token while keeping the correct distribution stationary.</li>
 </ul>
 </section>
 <section id="what-comes-next" class="level2">
