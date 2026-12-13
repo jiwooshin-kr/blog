@@ -3,7 +3,7 @@ title: "[Paper Review] Safety-Guided Flow: A Unified Framework for Negative Guid
 description: "An energy-based framework (MMD potential + control barrier functions) that explains *how* and *when* to steer diffusion/flow models away from unsafe content — unifying Safe Denoiser and Shielded Diffusion, and proving that safety guidance must come early."
 author: "Jiwoo Shin"
 date: "2026-07-08"
-categories: [Paper-Review, Diffusion, Safety, Flow-Matching]
+categories: [Research, Paper-Review, Diffusion, Safety, Flow-Matching]
 image: "fig1-teaser.png"
 ---
 

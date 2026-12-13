@@ -1,10 +1,10 @@
 ---
-title: "A Whisper Chain Is Uniform Diffusion"
-subtitle: "Mask vs. uniform noise through information theory, part 1"
+title: "Discrete Diffusion Forward Process Through the Lens of Information Theory (Part 1)"
+subtitle: "A whisper chain is uniform diffusion"
 description: "A classic information theory example, a message whispered down a chain of people, turns out to be exactly the uniform forward process of discrete diffusion on two symbols. Eigendecomposition shows that the whole chain is one noise level."
 author: "Jiwoo Shin"
 date: "2026-12-19"
-categories: [Diffusion, Information-Theory]
+categories: [Research, Diffusion, Information-Theory]
 image: "chain.png"
 image-alt: "Six people passing a ten-bit message down a chain; wrong bits are red and a bar shows the information left"
 draft: true
@@ -29,7 +29,7 @@ That means the standard tools of information theory (entropy, mutual information
 
 The short answer is **no**. At the same $\alpha$, mask noise always keeps at least as much information about the original token as uniform noise does, and the difference is at most $H_2(\alpha)$ bits, which is never more than one bit per token.
 
-This first post sets up the tools and shows that the whisper chain is uniform diffusion. [Part 2](https://jiwooshin-kr.github.io/blog/posts/mask-vs-uniform-gap/) replaces uniform noise by mask noise, moves from 2 symbols to a vocabulary of $K$ symbols, and shows what the difference means for training.
+This first post sets up the tools and shows that the whisper chain is uniform diffusion. [Part 2](https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/) replaces uniform noise by mask noise, moves from 2 symbols to a vocabulary of $K$ symbols, and shows what the difference means for training.
 
 ## The forward process of discrete diffusion
 
@@ -174,7 +174,7 @@ Only the first person halves the information. After that it decays more slowly t
 
 ## What comes next
 
-So far there is only one kind of noise. In [Part 2](https://jiwooshin-kr.github.io/blog/posts/mask-vs-uniform-gap/) I keep the noise level $\alpha$ and change what a hit does: instead of being redrawn, a hit token becomes $\texttt{[M]}$. The same $\alpha$ then leaves a different amount of information, and the difference has a clean bound.
+So far there is only one kind of noise. In [Part 2](https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/) I keep the noise level $\alpha$ and change what a hit does: instead of being redrawn, a hit token becomes $\texttt{[M]}$. The same $\alpha$ then leaves a different amount of information, and the difference has a clean bound.
 
 ## References
 

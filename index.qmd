@@ -4,7 +4,9 @@ pagetitle: "Blog | Jiwoo Shin"
 listing:
   contents: posts
   feed: true
-  sort: "date desc"
+  sort:
+    - "date desc"
+    - "title desc"
   type: default
   categories: true
   page-size: 10
@@ -38,14 +40,38 @@ toc: false
       sidebar.insertBefore(about, sidebar.firstChild);
     }
   };
+  // navbar tabs (Research / Daily) are category filters of this listing
+  const currentCategory = () => {
+    const m = window.location.hash.match(/category=([^&]*)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  };
+  const syncNav = () => {
+    const current = currentCategory();
+    document.querySelectorAll(".navbar-nav .nav-link").forEach((link) => {
+      const href = link.getAttribute("href") || "";
+      if (!/index\.html/.test(href)) return;
+      const m = href.match(/#category=([^&]*)/);
+      const category = m ? decodeURIComponent(m[1]) : "";
+      link.classList.toggle("active", category === current);
+    });
+  };
+  // the listing only reads the hash on load, so apply it again when a tab is clicked
+  window.addEventListener("hashchange", () => {
+    if (typeof activateCategory === "function") {
+      activateCategory(currentCategory());
+    }
+    syncNav();
+  });
   setTitle();
   document.addEventListener("DOMContentLoaded", () => {
     setPostCount();
     moveAbout();
+    syncNav();
   });
   window.addEventListener("load", () => {
     setTitle();
     setPostCount();
+    syncNav();
   });
 })();
 </script>

@@ -14,8 +14,10 @@ website:
     right:
       - text: Home
         href: index.qmd
-      - text: About Me
-        href: https://jiwooshin-kr.github.io/
+      - text: Research
+        href: "index.qmd#category=Research"
+      - text: Daily
+        href: "index.qmd#category=Daily"
   page-footer:
     left: "© 2026 Jiwoo Shin"
 

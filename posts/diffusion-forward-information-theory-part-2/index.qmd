@@ -1,10 +1,10 @@
 ---
-title: "Mask Noise Keeps at Most One More Bit"
-subtitle: "Mask vs. uniform noise through information theory, part 2"
+title: "Discrete Diffusion Forward Process Through the Lens of Information Theory (Part 2)"
+subtitle: "Mask noise keeps at most one more bit"
 description: "At the same noise level, mask noise always keeps at least as much information as uniform noise, and the gap is at most the binary entropy of the noise level: never more than one bit per token. The same gap separates the loss floors of the two denoisers."
 author: "Jiwoo Shin"
 date: "2026-12-19"
-categories: [Diffusion, Information-Theory]
+categories: [Research, Diffusion, Information-Theory]
 image: "two-symbols.png"
 image-alt: "Mutual information left by mask noise and by uniform noise at the same noise level, with the gap shaded"
 draft: true
@@ -19,7 +19,7 @@ format:
     toc: false
 ---
 
-In [Part 1](https://jiwooshin-kr.github.io/blog/posts/whisper-chain-uniform-diffusion/) a message whispered down a chain of people turned out to be the uniform forward process of discrete diffusion on two symbols. This post asks the question that started the series:
+In [Part 1](https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/) a message whispered down a chain of people turned out to be the uniform forward process of discrete diffusion on two symbols. This post asks the question that started the series:
 
 > In discrete diffusion, the noise level is often parameterized by $\alpha$, the probability that a token has not been hit by noise. Does the same value of $\alpha$ correspond to the same amount of noise under different forward processes?
 
