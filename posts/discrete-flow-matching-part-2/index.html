@@ -560,9 +560,6 @@ window.Quarto = {
 <p><strong>The ratio needs only the denoiser.</strong> For one token, the ratio is an average of a known ratio over the denoiser:</p>
 <p><span class="math display">\[\frac{p_t(y)}{p_t(x)}=\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\;p_{1\mid t}(x_1\mid x)\]</span></p>
 <p>The first factor comes from the noising process alone. For a sequence, <span class="math inline">\(y\)</span> differs from <span class="math inline">\(x\)</span> at one position, and the noising process acts on each position separately. So the same formula holds with the denoiser of that position, <span class="math inline">\(p_{1\mid t}(x_1^i\mid X_t)\)</span>.</p>
-<blockquote class="blockquote">
-<p><strong>The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.</strong></p>
-</blockquote>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
@@ -575,10 +572,36 @@ window.Quarto = {
 </div>
 <div id="callout-3" class="callout-3-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
-<p><em>The ratio.</em> Assume <span class="math inline">\(p_t(x\mid x_1)&gt;0\)</span> for every data token <span class="math inline">\(x_1\)</span>. Bayes’ rule gives <span class="math inline">\(\Pr(X_1=x_1)=p_{1\mid t}(x_1\mid x)\,p_t(x)/p_t(x\mid x_1)\)</span>. Then</p>
-<p><span class="math display">\[p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)\]</span></p>
-<p>and dividing by <span class="math inline">\(p_t(x)\)</span> gives the formula.</p>
-<p><em>The mask source.</em> Read the mixture path backward in time. A position holds its data token with probability <span class="math inline">\(\kappa_t\)</span>, so going backward a data token is masked at rate <span class="math inline">\(\dot\kappa_t/\kappa_t\)</span>. This is the noising process: <span class="math inline">\(R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t\)</span> for every token <span class="math inline">\(y\)</span>, and all other rates are 0. Given <span class="math inline">\(x_1\)</span>, a position is <span class="math inline">\(x_1\)</span> with probability <span class="math inline">\(\kappa_t\)</span> and <span class="math inline">\(\mathrm{M}\)</span> with probability <span class="math inline">\(1-\kappa_t\)</span>. For <span class="math inline">\(x=\mathrm{M}\)</span> the assumption holds, and</p>
+<p><em>One token.</em> Assume <span class="math inline">\(p_t(x\mid x_1)&gt;0\)</span> for every data token <span class="math inline">\(x_1\)</span>. The marginal is an average of the conditional over the data:</p>
+<p><span class="math display">\[p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)\]</span></p>
+<p>The data distribution is unknown, but Bayes’ rule at the current token <span class="math inline">\(x\)</span> writes it with the denoiser:</p>
+<p><span class="math display">\[p_{1\mid t}(x_1\mid x)=\frac{p_t(x\mid x_1)\,\Pr(X_1=x_1)}{p_t(x)}\quad\Longrightarrow\quad\Pr(X_1=x_1)=\frac{p_{1\mid t}(x_1\mid x)\,p_t(x)}{p_t(x\mid x_1)}\]</span></p>
+<p>Put this into the first equation:</p>
+<p><span class="math display">\[p_t(y)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)\]</span></p>
+<p>Dividing by <span class="math inline">\(p_t(x)\)</span> gives the formula.</p>
+<p><em>A sequence.</em> Now <span class="math inline">\(x\)</span>, <span class="math inline">\(y\)</span> and <span class="math inline">\(x_1\)</span> are sequences, and <span class="math inline">\(y\)</span> differs from <span class="math inline">\(x\)</span> only at position <span class="math inline">\(i\)</span>. The same steps give the formula with a sum over data sequences. The noising process acts on each position separately, so <span class="math inline">\(p_t(x\mid x_1)=\prod_jp_t(x^j\mid x_1^j)\)</span>. In the known ratio every factor with <span class="math inline">\(j\ne i\)</span> cancels, because <span class="math inline">\(y^j=x^j\)</span>:</p>
+<p><span class="math display">\[\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}=\frac{p_t(y^i\mid x_1^i)}{p_t(x^i\mid x_1^i)}\]</span></p>
+<p>This depends on <span class="math inline">\(x_1\)</span> only through <span class="math inline">\(x_1^i\)</span>. So the sum over the other positions of <span class="math inline">\(x_1\)</span> turns the posterior of the whole sequence into the posterior of position <span class="math inline">\(i\)</span>:</p>
+<p><span class="math display">\[\frac{p_t(y)}{p_t(x)}=\sum_{x_1^i}\frac{p_t(y^i\mid x_1^i)}{p_t(x^i\mid x_1^i)}\;p_{1\mid t}(x_1^i\mid x)\]</span></p>
+</div>
+</div>
+</div>
+<blockquote class="blockquote">
+<p><strong>The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Read the mixture path backward in time. A position holds its data token with probability <span class="math inline">\(\kappa_t\)</span>, so going backward a data token is masked at rate <span class="math inline">\(\dot\kappa_t/\kappa_t\)</span>. This is the noising process: <span class="math inline">\(R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t\)</span> for every token <span class="math inline">\(y\)</span>, and all other rates are 0. Given <span class="math inline">\(x_1\)</span>, a position is <span class="math inline">\(x_1\)</span> with probability <span class="math inline">\(\kappa_t\)</span> and <span class="math inline">\(\mathrm{M}\)</span> with probability <span class="math inline">\(1-\kappa_t\)</span>. For <span class="math inline">\(x=\mathrm{M}\)</span> the assumption of the ratio formula holds, and</p>
 <p><span class="math display">\[\frac{p_t(y)}{p_t(\mathrm{M})}=\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M}),\qquad\hat R_t(\mathrm{M},y)=\frac{\dot\kappa_t}{\kappa_t}\cdot\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})=\frac{\dot\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})\]</span></p>
 <p>This is the marginal velocity <span class="math inline">\(u_t(y,\mathrm{M})\)</span>. From a revealed token the reverse rate is 0, because no noising jump ends at a token. This matches the zero velocity at revealed positions.</p>
 </div>
@@ -640,7 +663,7 @@ window.Quarto = {
 </blockquote>
 <p>Smaller steps make this rarer, because fewer positions are revealed in the same step. But more steps cost more network calls.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="How often does it happen in this example?">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -649,7 +672,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div id="callout-5" class="callout-5-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Take <span class="math inline">\(\kappa_t=t\)</span> and <span class="math inline">\(n\)</span> steps. At step <span class="math inline">\(k\)</span> (time <span class="math inline">\(t=k/n\)</span>) a masked position is revealed with probability</p>
 <p><span class="math display">\[\gamma_k=\frac{1/n}{1-k/n}=\frac{1}{n-k}\]</span></p>
@@ -671,7 +694,7 @@ window.Quarto = {
 <p><strong><span class="math inline">\(q_t\)</span> is a stationary distribution of the corrector rate: <span class="math inline">\(\sum_xq_t(x)\,R_t^c(x,y)=0\)</span> for every <span class="math inline">\(y\)</span>.</strong></p>
 </blockquote>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-5-contents" aria-controls="callout-5" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -680,7 +703,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-5" class="callout-5-contents callout-collapse collapse">
+<div id="callout-6" class="callout-6-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>The noising process satisfies the continuity equation <span class="math inline">\(\partial_tq_t(y)=\sum_xq_t(x)\,R_t(x,y)\)</span>. The generating rate is <span class="math inline">\(\hat R_t(x,y)=R_t(y,x)\,q_t(y)/q_t(x)\)</span> for <span class="math inline">\(x\ne y\)</span> and <span class="math inline">\(q_t(x)&gt;0\)</span>, with <span class="math inline">\(\hat R_t(y,y)=-\sum_{x\ne y}\hat R_t(y,x)\)</span> (Campbell et al., 2022, Proposition 1). Then</p>
 <p><span class="math display">\[\begin{aligned}
@@ -697,7 +720,7 @@ window.Quarto = {
 <p><span class="math display">\[R_t^\eta=R_t^*+\eta\,R_t^{\mathrm{DB}}\quad(\eta\ge0),\qquad p_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\,R_t^{\mathrm{DB}}(j,i)\]</span></p>
 <p>Here <span class="math inline">\(i\)</span> and <span class="math inline">\(j\)</span> are states. The paper states detailed balance for the path given <span class="math inline">\(x_1\)</span>; averaging over <span class="math inline">\(x_1\)</span> gives this form. The rate <span class="math inline">\(R_t^\eta\)</span> still generates <span class="math inline">\(p_t\)</span> for every <span class="math inline">\(\eta\)</span>, and <span class="math inline">\(\eta\)</span> sets how much extra randomness the sampler has for revising tokens.</p>
 <div class="callout callout-style-default callout-note callout-titled" title="Proof">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-7-contents" aria-controls="callout-7" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
@@ -706,7 +729,7 @@ window.Quarto = {
 </div>
 <div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
 </div>
-<div id="callout-6" class="callout-6-contents callout-collapse collapse">
+<div id="callout-7" class="callout-7-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p><span class="math inline">\(R_t^{\mathrm{DB}}\)</span> moves mass but leaves <span class="math inline">\(p_t\)</span> unchanged:</p>
 <p><span class="math display">\[\sum_ip_t(i)\,R_t^{\mathrm{DB}}(i,j)=p_t(j)\sum_iR_t^{\mathrm{DB}}(j,i)=0\]</span></p>
