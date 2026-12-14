@@ -161,16 +161,34 @@ $$\frac{p_t(y)}{p_t(x)}=\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\;p_{1\mi
 
 The first factor comes from the noising process alone. For a sequence, $y$ differs from $x$ at one position, and the noising process acts on each position separately. So the same formula holds with the denoiser of that position, $p_{1\mid t}(x_1^i\mid X_t)$.
 
+::: {.callout-note collapse="true" title="Proof"}
+*One token.* Assume $p_t(x\mid x_1)>0$ for every data token $x_1$. The marginal is an average of the conditional over the data:
+
+$$p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)$$
+
+The data distribution is unknown, but Bayes' rule at the current token $x$ writes it with the denoiser:
+
+$$p_{1\mid t}(x_1\mid x)=\frac{p_t(x\mid x_1)\,\Pr(X_1=x_1)}{p_t(x)}\quad\Longrightarrow\quad\Pr(X_1=x_1)=\frac{p_{1\mid t}(x_1\mid x)\,p_t(x)}{p_t(x\mid x_1)}$$
+
+Put this into the first equation:
+
+$$p_t(y)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)$$
+
+Dividing by $p_t(x)$ gives the formula.
+
+*A sequence.* Now $x$, $y$ and $x_1$ are sequences, and $y$ differs from $x$ only at position $i$. The same steps give the formula with a sum over data sequences. The noising process acts on each position separately, so $p_t(x\mid x_1)=\prod_jp_t(x^j\mid x_1^j)$. In the known ratio every factor with $j\ne i$ cancels, because $y^j=x^j$:
+
+$$\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}=\frac{p_t(y^i\mid x_1^i)}{p_t(x^i\mid x_1^i)}$$
+
+This depends on $x_1$ only through $x_1^i$. So the sum over the other positions of $x_1$ turns the posterior of the whole sequence into the posterior of position $i$:
+
+$$\frac{p_t(y)}{p_t(x)}=\sum_{x_1^i}\frac{p_t(y^i\mid x_1^i)}{p_t(x^i\mid x_1^i)}\;p_{1\mid t}(x_1^i\mid x)$$
+:::
+
 > **The reverse rate of a diffusion model is known once the denoiser is known. With a mask source, it is exactly the marginal velocity of DFM.**
 
 ::: {.callout-note collapse="true" title="Proof"}
-*The ratio.* Assume $p_t(x\mid x_1)>0$ for every data token $x_1$. Bayes' rule gives $\Pr(X_1=x_1)=p_{1\mid t}(x_1\mid x)\,p_t(x)/p_t(x\mid x_1)$. Then
-
-$$p_t(y)=\sum_{x_1}p_t(y\mid x_1)\,\Pr(X_1=x_1)=p_t(x)\sum_{x_1}\frac{p_t(y\mid x_1)}{p_t(x\mid x_1)}\,p_{1\mid t}(x_1\mid x)$$
-
-and dividing by $p_t(x)$ gives the formula.
-
-*The mask source.* Read the mixture path backward in time. A position holds its data token with probability $\kappa_t$, so going backward a data token is masked at rate $\dot\kappa_t/\kappa_t$. This is the noising process: $R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t$ for every token $y$, and all other rates are 0. Given $x_1$, a position is $x_1$ with probability $\kappa_t$ and $\mathrm{M}$ with probability $1-\kappa_t$. For $x=\mathrm{M}$ the assumption holds, and
+Read the mixture path backward in time. A position holds its data token with probability $\kappa_t$, so going backward a data token is masked at rate $\dot\kappa_t/\kappa_t$. This is the noising process: $R_t(y,\mathrm{M})=\dot\kappa_t/\kappa_t$ for every token $y$, and all other rates are 0. Given $x_1$, a position is $x_1$ with probability $\kappa_t$ and $\mathrm{M}$ with probability $1-\kappa_t$. For $x=\mathrm{M}$ the assumption of the ratio formula holds, and
 
 $$\frac{p_t(y)}{p_t(\mathrm{M})}=\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M}),\qquad\hat R_t(\mathrm{M},y)=\frac{\dot\kappa_t}{\kappa_t}\cdot\frac{\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})=\frac{\dot\kappa_t}{1-\kappa_t}\,p_{1\mid t}(y\mid\mathrm{M})$$
 
