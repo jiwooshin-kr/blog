@@ -2,6 +2,8 @@
   {
     "listing": "/index.html",
     "items": [
+      "/posts/diffusion-forward-information-theory-part-2/index.html",
+      "/posts/diffusion-forward-information-theory-part-1/index.html",
       "/posts/discrete-flow-matching-part-3/index.html",
       "/posts/discrete-flow-matching-part-2/index.html",
       "/posts/discrete-flow-matching-part-1/index.html",

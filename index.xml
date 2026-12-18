@@ -15,7 +15,473 @@
 <link>https://jiwooshin-kr.github.io/blog/</link>
 </image>
 <generator>quarto-1.9.38</generator>
-<lastBuildDate>Tue, 08 Dec 2026 00:02:00 GMT</lastBuildDate>
+<lastBuildDate>Sat, 19 Dec 2026 00:01:00 GMT</lastBuildDate>
+<item>
+  <title>Discrete Diffusion Through the Lens of Information Theory Part 2: Mask Noise Keeps at Most One More Bit</title>
+  <dc:creator>Jiwoo Shin</dc:creator>
+  <link>https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<p>In <a href="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/">Part 1</a> a message whispered down a chain of people turned out to be the uniform forward process of discrete diffusion on two symbols, and mutual information measured what was left of the message. One question was left:</p>
+<blockquote class="blockquote">
+<p>The noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha"> is the probability that a token has not been hit by noise. Does the same <img src="https://latex.codecogs.com/png.latex?%5Calpha"> correspond to the same amount of noise under mask noise and under uniform noise?</p>
+</blockquote>
+<p>The answer is no, and the reason fits in one line: uniform noise is mask noise followed by one more step that throws information away. The post first shows this with two symbols and then with a vocabulary of <img src="https://latex.codecogs.com/png.latex?K"> symbols, and bounds the difference by the binary entropy <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)">.</p>
+<p>The last part of the post is about what the difference means. It appears in training, as a gap between the lowest losses the two denoisers can reach. But it does not make uniform noise the worse choice, because over the whole process both noises lose exactly the same information.</p>
+<p>A short reminder of the notation. <img src="https://latex.codecogs.com/png.latex?X"> is the original token and <img src="https://latex.codecogs.com/png.latex?Y"> is the noisy token. With probability <img src="https://latex.codecogs.com/png.latex?%5Calpha"> the token is not hit and <img src="https://latex.codecogs.com/png.latex?Y=X">. If it is hit, uniform noise redraws it uniformly from the vocabulary, and mask noise replaces it by the extra symbol <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D">. The information left is the mutual information <img src="https://latex.codecogs.com/png.latex?I(X;Y)">, in bits.</p>
+<section id="mask-noise-with-two-symbols" class="level2">
+<h2 class="anchored" data-anchor-id="mask-noise-with-two-symbols">Mask noise with two symbols</h2>
+<p>Keep the 2 symbols and the noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha"> of Part 1, and change only what a hit does. The output now has one extra symbol, <img src="https://latex.codecogs.com/png.latex?Y%5Cin%5C%7B0,1,%5Ctexttt%7B%5BM%5D%7D%5C%7D">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?Q%5E%7B%5Ctext%7Bmask%7D%7D=%5Cbegin%7Bpmatrix%7D%5Calpha&amp;0&amp;1-%5Calpha%5C%5C0&amp;%5Calpha&amp;1-%5Calpha%5Cend%7Bpmatrix%7D"></p>
+<p>A visible bit is the original bit, so it leaves no uncertainty. A masked bit says nothing, because masking ignores <img src="https://latex.codecogs.com/png.latex?X">. Therefore</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0AH(X%5Cmid%20Y)&amp;=P(Y%5Cne%5Ctexttt%7B%5BM%5D%7D)%5Ccdot%200+P(Y=%5Ctexttt%7B%5BM%5D%7D)%5Ccdot%20H(X)=(1-%5Calpha)%5C,H(X)%5C%5C%0AI(X;Y)&amp;=H(X)-H(X%5Cmid%20Y)=%5Calpha%5C,H(X)%0A%5Cend%7Baligned%7D"></p>
+<blockquote class="blockquote">
+<p><strong>Mask noise leaves the fraction <img src="https://latex.codecogs.com/png.latex?%5Calpha"> of the information: <img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bmask%7D%7D)=%5Calpha%5C,H(X)">.</strong></p>
+</blockquote>
+<p>For a fair bit, <img src="https://latex.codecogs.com/png.latex?H(X)=1">, so mask noise leaves exactly <img src="https://latex.codecogs.com/png.latex?%5Calpha"> bits.</p>
+</section>
+<section id="uniform-noise-is-mask-noise-plus-post-processing" class="level2">
+<h2 class="anchored" data-anchor-id="uniform-noise-is-mask-noise-plus-post-processing">Uniform noise is mask noise plus post-processing</h2>
+<p>Uniform noise can be done in two stages:</p>
+<ol type="1">
+<li>Mask the hit bits. This is mask noise, with output <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bmask%7D%7D">.</li>
+<li>Replace every <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> by a fair coin. The output is <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bunif%7D%7D">.</li>
+</ol>
+<p>As matrices, stage 2 is <img src="https://latex.codecogs.com/png.latex?R">, which keeps <img src="https://latex.codecogs.com/png.latex?0"> and <img src="https://latex.codecogs.com/png.latex?1"> and turns <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> into a coin:</p>
+<p><img src="https://latex.codecogs.com/png.latex?Q%5E%7B%5Ctext%7Bmask%7D%7DR%0A=%5Cbegin%7Bpmatrix%7D%5Calpha&amp;0&amp;1-%5Calpha%5C%5C0&amp;%5Calpha&amp;1-%5Calpha%5Cend%7Bpmatrix%7D%0A%5Cbegin%7Bpmatrix%7D1&amp;0%5C%5C0&amp;1%5C%5C%20%5Cfrac12&amp;%5Cfrac12%5Cend%7Bpmatrix%7D%0A=%5Calpha%5Cbegin%7Bpmatrix%7D1&amp;0%5C%5C0&amp;1%5Cend%7Bpmatrix%7D+(1-%5Calpha)%5Cbegin%7Bpmatrix%7D%5Cfrac12&amp;%5Cfrac12%5C%5C%20%5Cfrac12&amp;%5Cfrac12%5Cend%7Bpmatrix%7D%0A=Q%5E%7B%5Ctext%7Bunif%7D%7D"></p>
+<p>This is exactly the uniform matrix of Part 1. Stage 2 never looks at <img src="https://latex.codecogs.com/png.latex?X">, so <img src="https://latex.codecogs.com/png.latex?X%5Cto%20Y_%7B%5Ctext%7Bmask%7D%7D%5Cto%20Y_%7B%5Ctext%7Bunif%7D%7D"> is a Markov chain, and the data processing inequality of Part 1 gives <img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bunif%7D%7D)%5Cle%20I(X;Y_%7B%5Ctext%7Bmask%7D%7D)">.</p>
+<blockquote class="blockquote">
+<p><strong>At the same <img src="https://latex.codecogs.com/png.latex?%5Calpha">, uniform noise can never keep more information than mask noise.</strong></p>
+</blockquote>
+<p>The figure shows both curves for a fair bit, with estimates from simulated bits. At <img src="https://latex.codecogs.com/png.latex?%5Calpha=0.5">, mask noise keeps <img src="https://latex.codecogs.com/png.latex?0.500"> bits and uniform noise keeps <img src="https://latex.codecogs.com/png.latex?0.189">. The noise level is the same, but the information left is not.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/two-symbols.png" class="img-fluid figure-img" alt="Mutual information against noise level for mask noise, a straight line, and uniform noise, a convex curve below it, with simulated points on both"></p>
+<figcaption>Two symbols: mutual information left at every noise level. The shaded area is what only uniform noise loses.</figcaption>
+</figure>
+</div>
+</section>
+<section id="from-2-symbols-to-a-vocabulary-of-k-symbols" class="level2">
+<h2 class="anchored" data-anchor-id="from-2-symbols-to-a-vocabulary-of-k-symbols">From 2 symbols to a vocabulary of <img src="https://latex.codecogs.com/png.latex?K"> symbols</h2>
+<p>Now let a token be one of <img src="https://latex.codecogs.com/png.latex?K"> symbols, uniform over the vocabulary, so that <img src="https://latex.codecogs.com/png.latex?H(X)=%5Clog_2K">. Neither argument above depended on <img src="https://latex.codecogs.com/png.latex?K=2">, so both results carry over.</p>
+<p><strong>Mask.</strong> The derivation is unchanged: <img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bmask%7D%7D)=%5Calpha%5C,H(X)=%5Calpha%5Clog_2K">.</p>
+<p><strong>Uniform.</strong> Uniform noise is still mask noise combined with a post-processing step <img src="https://latex.codecogs.com/png.latex?R"> that replaces <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> by a random token:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cunderbrace%7B%5Cbegin%7Bpmatrix%7D%5Calpha%20I_K%20&amp;%20(1-%5Calpha)%5Cmathbf%201%5Cend%7Bpmatrix%7D%7D_%7BQ%5E%7B%5Ctext%7Bmask%7D%7D%7D%5C;%0A%5Cunderbrace%7B%5Cbegin%7Bpmatrix%7DI_K%5C%5C%5B2pt%5D%20%5Ctfrac1K%5Cmathbf%201%5E%5Ctop%5Cend%7Bpmatrix%7D%7D_%7BR%7D%0A=%5Calpha%20I_K+(1-%5Calpha)%5C,%5Ctfrac1K%5Cmathbf%201%5Cmathbf%201%5E%5Ctop=Q%5E%7B%5Ctext%7Bunif%7D%7D"></p>
+<p>Here <img src="https://latex.codecogs.com/png.latex?I_K"> is the <img src="https://latex.codecogs.com/png.latex?K%5Ctimes%20K"> identity and <img src="https://latex.codecogs.com/png.latex?%5Cmathbf%201"> is the all-ones vector. So <img src="https://latex.codecogs.com/png.latex?X%5Cto%20Y_%7B%5Ctext%7Bmask%7D%7D%5Cto%20Y_%7B%5Ctext%7Bunif%7D%7D"> is still a Markov chain, and <img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bunif%7D%7D)%5Cle%20I(X;Y_%7B%5Ctext%7Bmask%7D%7D)"> still holds.</p>
+<p>For its exact value: given <img src="https://latex.codecogs.com/png.latex?x">, the output is <img src="https://latex.codecogs.com/png.latex?x"> itself with probability <img src="https://latex.codecogs.com/png.latex?p=%5Calpha+%5Cfrac%7B1-%5Calpha%7D%7BK%7D"> (kept, or redrawn as itself), and each other token with probability <img src="https://latex.codecogs.com/png.latex?q=%5Cfrac%7B1-%5Calpha%7D%7BK%7D">. The output <img src="https://latex.codecogs.com/png.latex?Y"> is uniform, so <img src="https://latex.codecogs.com/png.latex?H(Y)=%5Clog_2K">.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Information left, <img src="https://latex.codecogs.com/png.latex?I(X;Y)"></th>
+<th style="text-align: left;">For a fair bit (<img src="https://latex.codecogs.com/png.latex?K=2">)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Mask noise</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5Calpha%5Clog_2K"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5Calpha"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Uniform noise</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?%5Clog_2K+p%5Clog_2p+(K-1)%5C,q%5Clog_2q"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?1-H_2%5Cbig(%5Cfrac%7B1-%5Calpha%7D%7B2%7D%5Cbig)"></td>
+</tr>
+</tbody>
+</table>
+<p>The figure repeats the previous one for <img src="https://latex.codecogs.com/png.latex?K=8">. This time the dots come from running the forward process step by step on 200,000 tokens, and they land on the curves of the one-jump formulas.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/k-symbols.png" class="img-fluid figure-img" alt="Mutual information against noise level for 8 symbols: mask noise is a straight line from 0 to 3 bits, uniform noise is a curve below it, with simulated points on both"></p>
+<figcaption>Eight symbols: the same picture. The dots are estimates after <img src="https://latex.codecogs.com/png.latex?t"> simulated forward steps, placed at the noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha_t"> they have reached.</figcaption>
+</figure>
+</div>
+</section>
+<section id="the-gap-is-at-most-h_2alpha" class="level2">
+<h2 class="anchored" data-anchor-id="the-gap-is-at-most-h_2alpha">The gap is at most <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)"></h2>
+<p>How much more does mask noise keep? Call the difference the <strong>gap</strong>:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7Bgap%7D=I(X;Y_%7B%5Ctext%7Bmask%7D%7D)-I(X;Y_%7B%5Ctext%7Bunif%7D%7D)"></p>
+<p>Let <img src="https://latex.codecogs.com/png.latex?B"> indicate whether the token was hit by noise: <img src="https://latex.codecogs.com/png.latex?B=1"> if it was hit, which happens with probability <img src="https://latex.codecogs.com/png.latex?1-%5Calpha">, and <img src="https://latex.codecogs.com/png.latex?B=0"> otherwise. Its entropy is <img src="https://latex.codecogs.com/png.latex?H(B)=H_2(1-%5Calpha)=H_2(%5Calpha)">.</p>
+<blockquote class="blockquote">
+<p><strong>The gap is the extra information about <img src="https://latex.codecogs.com/png.latex?X"> gained by learning whether the token was hit, given the uniform-noise output: <img src="https://latex.codecogs.com/png.latex?%5Ctext%7Bgap%7D=I(X;B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)%5Cle%20H_2(%5Calpha)">. It is at most one bit, regardless of vocabulary size.</strong></p>
+</blockquote>
+<p>The argument has three steps.</p>
+<p><strong>Step 1: mask noise tells us <img src="https://latex.codecogs.com/png.latex?B">.</strong> Under mask noise, the token is <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> exactly when it was hit. So <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bmask%7D%7D"> gives the same information about <img src="https://latex.codecogs.com/png.latex?X"> as <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bunif%7D%7D"> together with <img src="https://latex.codecogs.com/png.latex?B">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bmask%7D%7D)=I(X;Y_%7B%5Ctext%7Bunif%7D%7D,B)"></p>
+<p>This holds because each side can be built from the other without looking at <img src="https://latex.codecogs.com/png.latex?X">.</p>
+<ul>
+<li>From <img src="https://latex.codecogs.com/png.latex?(Y_%7B%5Ctext%7Bunif%7D%7D,B)">, put <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> wherever <img src="https://latex.codecogs.com/png.latex?B=1">.</li>
+<li>From <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bmask%7D%7D">, read <img src="https://latex.codecogs.com/png.latex?B"> off the <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> and replace <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> by a random token.</li>
+</ul>
+<p>The data processing inequality then applies in both directions, so neither side can carry more information about <img src="https://latex.codecogs.com/png.latex?X"> than the other.</p>
+<p><strong>Step 2: the gap is what <img src="https://latex.codecogs.com/png.latex?B"> adds.</strong> By the chain rule of mutual information, <img src="https://latex.codecogs.com/png.latex?I(X;Y_%7B%5Ctext%7Bunif%7D%7D,B)=I(X;Y_%7B%5Ctext%7Bunif%7D%7D)+I(X;B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)">, so</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7Bgap%7D=I(X;Y_%7B%5Ctext%7Bunif%7D%7D,B)-I(X;Y_%7B%5Ctext%7Bunif%7D%7D)=I(X;B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)"></p>
+<p><strong>Step 3: <img src="https://latex.codecogs.com/png.latex?B"> holds at most <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)"> bits.</strong> Write the result of Step 2 with entropies. Entropy is never negative, and conditioning never increases it:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Ctext%7Bgap%7D&amp;=H(B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)-H(B%5Cmid%20X,Y_%7B%5Ctext%7Bunif%7D%7D)%5C%5C%0A&amp;%5Cle%20H(B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)%5C%5C%0A&amp;%5Cle%20H(B)=H_2(%5Calpha)%0A%5Cend%7Baligned%7D"></p>
+<p><strong>Large vocabulary.</strong> As <img src="https://latex.codecogs.com/png.latex?K"> grows, the gap approaches this bound, because the two terms of Step 3 behave as follows:</p>
+<ul>
+<li><img src="https://latex.codecogs.com/png.latex?H(B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)=H_2(%5Calpha)">. With uniform data, <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bunif%7D%7D"> is uniform whether or not the token was hit, so it says nothing about <img src="https://latex.codecogs.com/png.latex?B">.</li>
+<li><img src="https://latex.codecogs.com/png.latex?H(B%5Cmid%20X,Y_%7B%5Ctext%7Bunif%7D%7D)%5Cto0">. A hit token almost never comes back as itself, so comparing <img src="https://latex.codecogs.com/png.latex?X"> with <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bunif%7D%7D"> almost reveals <img src="https://latex.codecogs.com/png.latex?B">.</li>
+</ul>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/gap.png" class="img-fluid figure-img" alt="Gap curves over the noise level for K equal to 2, 10, 100 and 50257, all below the dashed curve of the binary entropy"></p>
+<figcaption>The gap for four vocabulary sizes. As the vocabulary grows, the gap rises to the bound <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)">.</figcaption>
+</figure>
+</div>
+<p>At <img src="https://latex.codecogs.com/png.latex?%5Calpha=0.5"> the gap is <img src="https://latex.codecogs.com/png.latex?0.311"> bits for <img src="https://latex.codecogs.com/png.latex?K=2"> and <img src="https://latex.codecogs.com/png.latex?0.9998"> bits for <img src="https://latex.codecogs.com/png.latex?K=50%7B,%7D257">, the vocabulary size of GPT-2, against the bound <img src="https://latex.codecogs.com/png.latex?H_2(0.5)=1">.</p>
+</section>
+<section id="what-the-gap-means-for-training" class="level2">
+<h2 class="anchored" data-anchor-id="what-the-gap-means-for-training">What the gap means for training</h2>
+<p>Everything so far is about the forward process. But the forward process exists so that a model can be trained to undo it, and the analysis determines the lowest training loss that model can reach.</p>
+<p>A denoiser <img src="https://latex.codecogs.com/png.latex?q_%5Ctheta(x_0%5Cmid%20x_t)"> is a model that recovers the original token <img src="https://latex.codecogs.com/png.latex?x_0"> from the noisy token <img src="https://latex.codecogs.com/png.latex?x_t">. Consider its cross-entropy loss at one fixed noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha_t">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20L%5E%7B%5Ctext%7BCE%7D%7D_t(%5Ctheta)=%5Cmathbb%20E_%7Bx_0,%5C,x_t%7D%5Cbig%5B-%5Clog_2%20q_%5Ctheta(x_0%5Cmid%20x_t)%5Cbig%5D"></p>
+<p>where <img src="https://latex.codecogs.com/png.latex?x_0"> is drawn from the data and <img src="https://latex.codecogs.com/png.latex?x_t"> is obtained from <img src="https://latex.codecogs.com/png.latex?x_0"> by the forward process. This term is used in practice: D3PM adds it to its training bound as an auxiliary cross-entropy loss (<a href="https://arxiv.org/abs/2107.03006">Austin et al., 2021</a>).</p>
+<blockquote class="blockquote">
+<p><strong>No denoiser can go below a floor that is fixed by the forward process: <img src="https://latex.codecogs.com/png.latex?%5Cmathcal%20L%5E%7B%5Ctext%7BCE%7D%7D_t(%5Ctheta)%5Cge%20H(X_0%5Cmid%20X_t)=H(X_0)-I(X_0;X_t)">.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>Write <img src="https://latex.codecogs.com/png.latex?p(x_0%5Cmid%20x_t)"> for the true posterior given by the data and the forward process. Add and subtract <img src="https://latex.codecogs.com/png.latex?%5Clog_2%20p(x_0%5Cmid%20x_t)"> inside the expectation:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0A%5Cmathcal%20L%5E%7B%5Ctext%7BCE%7D%7D_t(%5Ctheta)&amp;=%5Csum_%7Bx_t%7Dp(x_t)%5Csum_%7Bx_0%7Dp(x_0%5Cmid%20x_t)%5Cbig%5B-%5Clog_2%20q_%5Ctheta(x_0%5Cmid%20x_t)%5Cbig%5D%5C%5C%0A&amp;=H(X_0%5Cmid%20X_t)+%5Csum_%7Bx_t%7Dp(x_t)%5C,%5Cmathrm%7BKL%7D%5Cbig(p(%5Ccdot%5Cmid%20x_t)%5C,%5C%7C%5C,q_%5Ctheta(%5Ccdot%5Cmid%20x_t)%5Cbig)%0A%5Cend%7Baligned%7D"></p>
+<p>The KL divergence is never negative, so the loss is at least <img src="https://latex.codecogs.com/png.latex?H(X_0%5Cmid%20X_t)">.</p>
+</div>
+</div>
+</div>
+<p>The optimal denoiser, which outputs the true posterior, reaches this floor. Its loss is not zero: it is the uncertainty about <img src="https://latex.codecogs.com/png.latex?x_0"> that remains after seeing <img src="https://latex.codecogs.com/png.latex?x_t">, and no model can remove it.</p>
+<p>The less information the forward process leaves, the higher the floor. With the same data and the same <img src="https://latex.codecogs.com/png.latex?%5Calpha">, <img src="https://latex.codecogs.com/png.latex?H(X_0)"> is the same under both noises, so it cancels:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7Bfloor%7D_%7B%5Ctext%7Bunif%7D%7D-%5Ctext%7Bfloor%7D_%7B%5Ctext%7Bmask%7D%7D=I(X;Y_%7B%5Ctext%7Bmask%7D%7D)-I(X;Y_%7B%5Ctext%7Bunif%7D%7D)=%5Ctext%7Bgap%7D"></p>
+<p>To see this in an experiment, I trained two denoisers at the same <img src="https://latex.codecogs.com/png.latex?%5Calpha=0.5"> with <img src="https://latex.codecogs.com/png.latex?K=16">, one under each noise. With a single token, a denoiser can simply be a table: for each possible noisy token it stores a score for every candidate original token, and a softmax turns the scores into <img src="https://latex.codecogs.com/png.latex?q_%5Ctheta(x_0%5Cmid%20x_t)">.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/loss-floors.png" class="img-fluid figure-img" alt="Two training loss curves that drop quickly and flatten on two different dashed lines, at 2.000 bits for mask noise and 2.829 bits for uniform noise"></p>
+<figcaption>Training loss of the two denoisers. The dashed lines are the floors <img src="https://latex.codecogs.com/png.latex?H(X_0%5Cmid%20X_t)"> computed from the formulas above.</figcaption>
+</figure>
+</div>
+<p>Both denoisers approach their own floor. The floor bounds the expected loss; single mini-batches (the thin curves) fluctuate around it. The uniform floor is <img src="https://latex.codecogs.com/png.latex?0.829"> bits higher, exactly the gap. A higher loss under uniform noise does not mean a worse network: at the same <img src="https://latex.codecogs.com/png.latex?%5Calpha">, the noisy token carries less information about the original.</p>
+</section>
+<section id="over-the-whole-process-nothing-is-lost" class="level2">
+<h2 class="anchored" data-anchor-id="over-the-whole-process-nothing-is-lost">Over the whole process, nothing is lost</h2>
+<p>The last section compared the two noises at one noise level. It does not mean that uniform noise is worse overall.</p>
+<p>The training bound of a diffusion model, the negative ELBO (<a href="https://arxiv.org/abs/2107.03006">Austin et al., 2021</a>, Eq. 1), is a sum of terms. For steps <img src="https://latex.codecogs.com/png.latex?t=2,%5Cdots,T">, the term compares the model’s reverse step <img src="https://latex.codecogs.com/png.latex?p_%5Ctheta(x_%7Bt-1%7D%5Cmid%20x_t)"> with the reverse step of the forward process when <img src="https://latex.codecogs.com/png.latex?x_0"> is known:</p>
+<p><img src="https://latex.codecogs.com/png.latex?L_t=%5Cmathbb%20E_%7Bx_0,%5C,x_t%7D%5CBig%5B%5Cmathrm%7BKL%7D%5Cbig(q(x_%7Bt-1%7D%5Cmid%20x_t,x_0)%5C,%5C%7C%5C,p_%5Ctheta(x_%7Bt-1%7D%5Cmid%20x_t)%5Cbig)%5CBig%5D"></p>
+<p>The bound also has a reconstruction term for <img src="https://latex.codecogs.com/png.latex?t=1">, which follows the same formula at the optimum, and a prior term, which is zero when <img src="https://latex.codecogs.com/png.latex?%5Calpha_T=0"> and the model prior matches the terminal distribution.</p>
+<p>If the reverse steps are built from a denoiser that reaches the floors at every noise level, they are the exact reverse steps <img src="https://latex.codecogs.com/png.latex?q(x_%7Bt-1%7D%5Cmid%20x_t)">.</p>
+<blockquote class="blockquote">
+<p><strong>At the optimum, every term equals the information lost at that step: <img src="https://latex.codecogs.com/png.latex?L_t%5E%7B*%7D=I(X_0;X_%7Bt-1%7D)-I(X_0;X_t)">.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>With the exact reverse step in place of <img src="https://latex.codecogs.com/png.latex?p_%5Ctheta">, the expected KL is a difference of two conditional entropies:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0AL_t%5E%7B*%7D&amp;=H(X_%7Bt-1%7D%5Cmid%20X_t)-H(X_%7Bt-1%7D%5Cmid%20X_t,X_0)%5C%5C%0A&amp;=I(X_0;X_%7Bt-1%7D%5Cmid%20X_t)%5C%5C%0A&amp;=I(X_0;X_%7Bt-1%7D,X_t)-I(X_0;X_t)%5C%5C%0A&amp;=I(X_0;X_%7Bt-1%7D)-I(X_0;X_t)%0A%5Cend%7Baligned%7D"></p>
+<p>The third line is the chain rule. The last line uses the Markov chain <img src="https://latex.codecogs.com/png.latex?X_0%5Cto%20X_%7Bt-1%7D%5Cto%20X_t">: once <img src="https://latex.codecogs.com/png.latex?X_%7Bt-1%7D"> is known, <img src="https://latex.codecogs.com/png.latex?X_t"> adds nothing about <img src="https://latex.codecogs.com/png.latex?X_0">. For <img src="https://latex.codecogs.com/png.latex?t=1">, the reconstruction term at the optimum is <img src="https://latex.codecogs.com/png.latex?H(X_0%5Cmid%20X_1)=I(X_0;X_0)-I(X_0;X_1)">, the same formula.</p>
+</div>
+</div>
+</div>
+<p>In the language of the previous section, <img src="https://latex.codecogs.com/png.latex?L_t%5E%7B*%7D"> is the <em>increase</em> of the loss floor <img src="https://latex.codecogs.com/png.latex?H(X_0%5Cmid%20X_t)"> from step <img src="https://latex.codecogs.com/png.latex?t-1"> to step <img src="https://latex.codecogs.com/png.latex?t">, not the floor itself. Adding all steps, the middle terms cancel:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Csum_%7Bt=1%7D%5E%7BT%7DL_t%5E%7B*%7D=I(X_0;X_0)-I(X_0;X_T)=H(X_0)"></p>
+<p>because <img src="https://latex.codecogs.com/png.latex?X_0"> tells everything about itself, and <img src="https://latex.codecogs.com/png.latex?X_T"> tells nothing when <img src="https://latex.codecogs.com/png.latex?%5Calpha_T=0">. So the optimal negative ELBO is <img src="https://latex.codecogs.com/png.latex?H(X_0)"> under both noises. They lose the same bits, only at different times.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/per-step.png" class="img-fluid figure-img" alt="Bar chart with twelve pairs of bars: mask noise loses the same amount at every step, uniform noise loses more in the first steps and less in the last"></p>
+<figcaption>Information lost at each of 12 steps, with <img src="https://latex.codecogs.com/png.latex?K=16">. Both noises lose <img src="https://latex.codecogs.com/png.latex?H(X_0)=4"> bits in total.</figcaption>
+</figure>
+</div>
+<p>Mask noise loses the same amount at every step, because its information <img src="https://latex.codecogs.com/png.latex?%5Calpha%5Clog_2K"> is linear in <img src="https://latex.codecogs.com/png.latex?%5Calpha"> and <img src="https://latex.codecogs.com/png.latex?%5Calpha_t"> falls linearly here. Uniform noise loses more in the first steps, next to the data, and less in the last steps.</p>
+</section>
+<section id="what-if-the-data-is-not-uniform" class="level2">
+<h2 class="anchored" data-anchor-id="what-if-the-data-is-not-uniform">What if the data is not uniform?</h2>
+<p>So far the token was uniform over the vocabulary. Real word frequencies are skewed.</p>
+<p><strong>The bound stays.</strong> The three steps above never used the uniform assumption. For any data distribution,</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7Bgap%7D=H(B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)-H(B%5Cmid%20X,Y_%7B%5Ctext%7Bunif%7D%7D)%5C;%5Cle%5C;H_2(%5Calpha)"></p>
+<p><strong>How close the gap gets to the bound changes.</strong> The two terms behave differently.</p>
+<ul>
+<li><img src="https://latex.codecogs.com/png.latex?H(B%5Cmid%20Y_%7B%5Ctext%7Bunif%7D%7D)"> depends on the data. With uniform data, <img src="https://latex.codecogs.com/png.latex?Y_%7B%5Ctext%7Bunif%7D%7D"> says nothing about <img src="https://latex.codecogs.com/png.latex?B">, so this term is the full <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)">. With skewed data, the noise produces rare tokens far more often than the data does. Seeing a rare token then suggests that it was hit, and the term is smaller.</li>
+<li><img src="https://latex.codecogs.com/png.latex?H(B%5Cmid%20X,Y_%7B%5Ctext%7Bunif%7D%7D)=p%5C,H_2(q/p)"> does not depend on the data. If <img src="https://latex.codecogs.com/png.latex?Y%5Cne%20X">, the token must have been hit, because a token that is not hit never changes. And <img src="https://latex.codecogs.com/png.latex?Y=X"> can happen in two ways: the token was not hit (probability <img src="https://latex.codecogs.com/png.latex?%5Calpha">), or it was hit and redrawn as itself (probability <img src="https://latex.codecogs.com/png.latex?q">). Together these have probability <img src="https://latex.codecogs.com/png.latex?p=%5Calpha+q">, so given <img src="https://latex.codecogs.com/png.latex?Y=X"> the token was hit with probability <img src="https://latex.codecogs.com/png.latex?q/p">.</li>
+</ul>
+<p>So with skewed data the first term shrinks while the second stays the same, and the gap becomes smaller.</p>
+<p>As an example, take a Zipf distribution, a common model of word frequencies: the frequency of the <img src="https://latex.codecogs.com/png.latex?r">-th most common token is proportional to <img src="https://latex.codecogs.com/png.latex?1/r">. It is a model, not measured from a real corpus.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/zipf.png" class="img-fluid figure-img" alt="Gap against vocabulary size on a log axis: with uniform data the curve rises to the bound of 1 bit, with Zipf data it peaks near 0.7 bits and falls to about 0.5 bits"></p>
+<figcaption>The gap at <img src="https://latex.codecogs.com/png.latex?%5Calpha=0.5"> as the vocabulary grows, for uniform data and for Zipf data.</figcaption>
+</figure>
+</div>
+<p>With uniform data, the gap approaches the bound as <img src="https://latex.codecogs.com/png.latex?K"> grows. With Zipf data, the gap stays well below the bound over the vocabulary sizes shown: about <img src="https://latex.codecogs.com/png.latex?0.51"> bits at <img src="https://latex.codecogs.com/png.latex?K=50%7B,%7D257">.</p>
+</section>
+<section id="takeaways-from-the-series" class="level2">
+<h2 class="anchored" data-anchor-id="takeaways-from-the-series">Takeaways from the series</h2>
+<ol type="1">
+<li><p><strong>A whisper chain is uniform diffusion.</strong> A message passed along a chain of people is the uniform forward process with <img src="https://latex.codecogs.com/png.latex?K=2"> symbols. After <img src="https://latex.codecogs.com/png.latex?n"> people, the noise level is <img src="https://latex.codecogs.com/png.latex?%5Calpha_n=(1-2%5Cepsilon)%5En">.</p></li>
+<li><p><strong>Uniform noise is mask noise followed by post-processing.</strong> Replacing every <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> by a random token turns one into the other. Post-processing cannot create information, so at the same <img src="https://latex.codecogs.com/png.latex?%5Calpha"> mask noise always keeps at least as much information about the original token.</p></li>
+<li><p><strong>The gap is at most <img src="https://latex.codecogs.com/png.latex?H_2(%5Calpha)"> bits.</strong> It is the extra information about the original token gained by learning whether it was hit by noise, given the uniform-noise output. That is a single yes/no fact, so the gap is never more than 1 bit, for any vocabulary size <img src="https://latex.codecogs.com/png.latex?K">.</p></li>
+<li><p><strong>The same gap shows up in training.</strong> The lowest cross-entropy loss a denoiser can reach is higher under uniform noise, by exactly this amount.</p></li>
+<li><p><strong>Over the whole process, the two noises lose the same.</strong> The optimal negative ELBO is <img src="https://latex.codecogs.com/png.latex?H(X_0)"> for both. They lose the same bits at different times.</p></li>
+</ol>
+<p>Looking back over the two posts, what I find most striking is how small the difference is once it is measured. Whether a token was hit is one yes/no fact, so hiding it can never cost more than one bit, even with a vocabulary of fifty thousand tokens. Comparing a mask model and a uniform model at the same <img src="https://latex.codecogs.com/png.latex?%5Calpha"> is still not comparing them at the same difficulty, but the difficulty differs by a bounded and computable amount.</p>
+<p>The series leaves out what matters most in practice: context. Everything here is for a single token. In a real sentence the neighboring tokens help a denoiser guess which tokens were hit, so the gap for a real model should be smaller than the single-token bound.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>K.-E. Kim, <em>AI503: Mathematics for AI</em>, lecture notes on information theory and matrix decomposition, KAIST, 2026.</li>
+<li>T. M. Cover, J. A. Thomas, <em>Elements of Information Theory</em>, Wiley, 1991.</li>
+<li>J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, <em>Structured Denoising Diffusion Models in Discrete State-Spaces</em>, NeurIPS 2021.</li>
+</ul>
+
+
+</section>
+
+ ]]></description>
+  <category>Research</category>
+  <category>Diffusion</category>
+  <category>Information-Theory</category>
+  <guid>https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/</guid>
+  <pubDate>Sat, 19 Dec 2026 00:01:00 GMT</pubDate>
+  <media:content url="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/two-symbols.png" medium="image" type="image/png" height="96" width="144"/>
+</item>
+<item>
+  <title>Discrete Diffusion Through the Lens of Information Theory Part 1: A Whisper Chain Is Uniform Diffusion</title>
+  <dc:creator>Jiwoo Shin</dc:creator>
+  <link>https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/</link>
+  <description><![CDATA[ 
+
+
+
+
+
+<p>A discrete diffusion model destroys a sentence step by step and learns to undo the damage. There are two standard ways to destroy a token: replace it by a random token (uniform noise), or cover it with a mask (mask noise). Both describe how far the destruction has gone by one number <img src="https://latex.codecogs.com/png.latex?%5Calpha">, the probability that a token has not been hit by noise yet. So it is tempting to treat the same <img src="https://latex.codecogs.com/png.latex?%5Calpha"> as the same amount of noise. Is it?</p>
+<p>Information theory gives a way to check. Mutual information measures how many bits about the original token are still in the noisy one. Measured this way, the two noises are not the same:</p>
+<blockquote class="blockquote">
+<p><strong>At the same noise level, mask noise always keeps at least as much information as uniform noise. The difference is at most the binary entropy of the noise level: never more than one bit per token.</strong></p>
+</blockquote>
+<p>The argument starts from a classic example of information theory, a message whispered down a chain of people, which turns out to be uniform noise on two symbols.</p>
+<p>This series has two parts.</p>
+<ul>
+<li><strong>Part 1</strong> (this post) sets up the forward process and the tools, and shows that the whisper chain is the uniform forward process.</li>
+<li><a href="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/">Part 2</a> replaces uniform noise by mask noise, moves from 2 symbols to a vocabulary of <img src="https://latex.codecogs.com/png.latex?K"> symbols, bounds the difference, and shows what it means for training.</li>
+</ul>
+<p>I wrote these two posts while taking AI503 (Mathematics for AI), taught by Prof.&nbsp;Kee-Eung Kim at KAIST in Fall 2026. The whisper chain comes from the lecture on information theory; the two posts extend it to mask noise and to larger vocabularies.</p>
+<section id="the-forward-process-of-discrete-diffusion" class="level2">
+<h2 class="anchored" data-anchor-id="the-forward-process-of-discrete-diffusion">The forward process of discrete diffusion</h2>
+<p>Discrete diffusion is a generative model for sequences of tokens. It has a <strong>forward process</strong> that adds noise step by step and a <strong>reverse process</strong> that learns to undo it. The forward process is fixed in advance, with no training, and it is the subject of these posts.</p>
+<p>At step <img src="https://latex.codecogs.com/png.latex?t">, each token is hit by noise independently with probability <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t">. There are two standard forward processes (D3PM, <a href="https://arxiv.org/abs/2107.03006">Austin et al., 2021</a>), and they differ only in what a hit does.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: left;">What a hit does</th>
+<th style="text-align: left;">One step</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Uniform noise</td>
+<td style="text-align: left;">The token is redrawn uniformly from the <img src="https://latex.codecogs.com/png.latex?K"> tokens of the vocabulary</td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?x_t=u_t%5Csim%5Cmathrm%7BUniform%7D%5C%7B1,%5Cdots,K%5C%7D"> with probability <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t">, else <img src="https://latex.codecogs.com/png.latex?x_%7Bt-1%7D"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Mask noise</td>
+<td style="text-align: left;">The token becomes one extra symbol <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"></td>
+<td style="text-align: left;"><img src="https://latex.codecogs.com/png.latex?x_t=%5Ctexttt%7B%5BM%5D%7D"> with probability <img src="https://latex.codecogs.com/png.latex?%5Cbeta_t">, else <img src="https://latex.codecogs.com/png.latex?x_%7Bt-1%7D"></td>
+</tr>
+</tbody>
+</table>
+<p>In code, one step of each process is a single line. Here <code>x</code> holds the token ids of a sentence and <code>hit[i]</code> is <code>True</code> when token <code>i</code> is hit.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> uniform_step(x, hit, K, rng):</span>
+<span id="cb1-2">    u <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> rng.integers(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, K, <span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">len</span>(x))      <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># one random token per position</span></span>
+<span id="cb1-3">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> np.where(hit, u, x)          <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># hit -&gt; random token</span></span>
+<span id="cb1-4"></span>
+<span id="cb1-5"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> mask_step(x, hit, mask_id):</span>
+<span id="cb1-6">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> np.where(hit, mask_id, x)    <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># hit -&gt; [M]</span></span></code></pre></div></div>
+<p><strong>From <img src="https://latex.codecogs.com/png.latex?x_0"> in one jump.</strong> Let <img src="https://latex.codecogs.com/png.latex?%5Calpha_t=%5Cprod_%7Bs%5Cle%20t%7D(1-%5Cbeta_s)">, the probability that a token has <strong>not</strong> been hit in the first <img src="https://latex.codecogs.com/png.latex?t"> steps. After <img src="https://latex.codecogs.com/png.latex?t"> steps the two processes keep the same form, with <img src="https://latex.codecogs.com/png.latex?%5Calpha_t"> in place of <img src="https://latex.codecogs.com/png.latex?1-%5Cbeta_t">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7BUniform:%7D%5Cquad%20x_t=%5Cbegin%7Bcases%7D%0Ax_0%20&amp;%20%5Ctext%7Bwith%20probability%20%7D%20%5Calpha_t%5C%5C%5B2pt%5D%0Au%5Csim%5Cmathrm%7BUniform%7D%5C%7B1,%5Cdots,K%5C%7D%20&amp;%20%5Ctext%7Bwith%20probability%20%7D%201-%5Calpha_t%0A%5Cend%7Bcases%7D"></p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Ctext%7BMask:%7D%5Cquad%20x_t=%5Cbegin%7Bcases%7D%0Ax_0%20&amp;%20%5Ctext%7Bwith%20probability%20%7D%20%5Calpha_t%5C%5C%5B2pt%5D%0A%5Ctexttt%7B%5BM%5D%7D%20&amp;%20%5Ctext%7Bwith%20probability%20%7D%201-%5Calpha_t%0A%5Cend%7Bcases%7D"></p>
+<p>So <img src="https://latex.codecogs.com/png.latex?%5Calpha_t"> is the <strong>noise level</strong>: <img src="https://latex.codecogs.com/png.latex?%5Calpha_0=1"> is the data and <img src="https://latex.codecogs.com/png.latex?%5Calpha_T=0"> is pure noise. Note the direction: a smaller <img src="https://latex.codecogs.com/png.latex?%5Calpha"> means more noise.</p>
+<p>The animation sends one sentence through both processes with the same hits. It shows time rescaled to <img src="https://latex.codecogs.com/png.latex?%5B0,1%5D">, with the linear schedule <img src="https://latex.codecogs.com/png.latex?%5Calpha_t=1-t">.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/forward.gif" class="img-fluid figure-img" alt="Animation of a sentence being corrupted token by token: mask noise replaces tokens by [M], uniform noise replaces them by random words"></p>
+<figcaption>One sentence under mask noise and under uniform noise, with the same hits at every step.</figcaption>
+</figure>
+</div>
+<p>Under mask noise we can see which tokens were hit. Under uniform noise, red highlights the tokens that differ from the original, but the highlight is only for us. A model sees just the resulting tokens, so it cannot tell which tokens were hit and which are still original. A token can even be hit and redrawn as itself. This is the intuition behind everything that follows: mask noise shows <em>where</em> the damage is, and uniform noise does not.</p>
+</section>
+<section id="notation" class="level2">
+<h2 class="anchored" data-anchor-id="notation">Notation</h2>
+<ul>
+<li><img src="https://latex.codecogs.com/png.latex?X"> is the original token and <img src="https://latex.codecogs.com/png.latex?Y"> is the noisy token. When several steps matter, they are <img src="https://latex.codecogs.com/png.latex?X_0"> and <img src="https://latex.codecogs.com/png.latex?X_t">.</li>
+<li><img src="https://latex.codecogs.com/png.latex?K"> is the vocabulary size, and <img src="https://latex.codecogs.com/png.latex?%5Ctexttt%7B%5BM%5D%7D"> is the extra mask symbol.</li>
+<li><img src="https://latex.codecogs.com/png.latex?%5Calpha"> is the noise level: the probability that the token has <strong>not</strong> been hit.</li>
+<li>Noise from <img src="https://latex.codecogs.com/png.latex?X"> to <img src="https://latex.codecogs.com/png.latex?Y"> is a matrix <img src="https://latex.codecogs.com/png.latex?W"> with <img src="https://latex.codecogs.com/png.latex?W_%7Bxy%7D=P(Y=y%5Cmid%20X=x)">, so the joint distribution is <img src="https://latex.codecogs.com/png.latex?p(x,y)=p(x)%5C,W_%7Bxy%7D">.</li>
+<li>All logarithms are base 2, so information is measured in bits.</li>
+</ul>
+</section>
+<section id="the-tools" class="level2">
+<h2 class="anchored" data-anchor-id="the-tools">The tools</h2>
+<p>I need three quantities from information theory and one fact from linear algebra.</p>
+<p><strong>Entropy</strong> is the uncertainty of a random variable. For a coin that lands heads with probability <img src="https://latex.codecogs.com/png.latex?r"> I write <img src="https://latex.codecogs.com/png.latex?H_2(r)">, the binary entropy.</p>
+<p><img src="https://latex.codecogs.com/png.latex?H(X)=-%5Csum_x%20p(x)%5Clog_2p(x),%5Cqquad%20H_2(r)=-r%5Clog_2r-(1-r)%5Clog_2(1-r)"></p>
+<p><strong>Mutual information</strong> is how many bits observing <img src="https://latex.codecogs.com/png.latex?Y"> tells us about <img src="https://latex.codecogs.com/png.latex?X">. When <img src="https://latex.codecogs.com/png.latex?Y"> is a noisy copy of <img src="https://latex.codecogs.com/png.latex?X">, it is the information about <img src="https://latex.codecogs.com/png.latex?X"> that is left after the noise.</p>
+<p><img src="https://latex.codecogs.com/png.latex?I(X;Y)=%5Csum_%7Bx,y%7Dp(x,y)%5Clog_2%5Cfrac%7Bp(x,y)%7D%7Bp(x)%5C,p(y)%7D=H(X)-H(X%5Cmid%20Y)"></p>
+<p><strong>Data processing inequality.</strong> Processing can destroy information about <img src="https://latex.codecogs.com/png.latex?X">, but it can never create it.</p>
+<blockquote class="blockquote">
+<p><strong>If <img src="https://latex.codecogs.com/png.latex?Z"> is computed from <img src="https://latex.codecogs.com/png.latex?Y"> alone, so that <img src="https://latex.codecogs.com/png.latex?X%5Cto%20Y%5Cto%20Z"> is a Markov chain, then <img src="https://latex.codecogs.com/png.latex?I(X;Z)%5Cle%20I(X;Y)">.</strong></p>
+</blockquote>
+<div class="callout callout-style-default callout-note callout-titled" title="Proof">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Proof
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>This is Theorem 2.8.1 of Cover &amp; Thomas (1991). Since <img src="https://latex.codecogs.com/png.latex?X%5Cto%20Y%5Cto%20Z"> is a Markov chain, <img src="https://latex.codecogs.com/png.latex?Z"> does not depend on <img src="https://latex.codecogs.com/png.latex?X"> once <img src="https://latex.codecogs.com/png.latex?Y"> is given, so <img src="https://latex.codecogs.com/png.latex?I(X;Z%5Cmid%20Y)=0">. The chain rule of mutual information, <img src="https://latex.codecogs.com/png.latex?I(X;Y,Z)=I(X;Z)+I(X;Y%5Cmid%20Z)">, can be applied in two orders:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0AI(X;Y,Z)&amp;=I(X;Z)+I(X;Y%5Cmid%20Z)%5C%5C%0A&amp;=I(X;Y)+%5Cunderbrace%7BI(X;Z%5Cmid%20Y)%7D_%7B=0%7D%0A%5Cend%7Baligned%7D"></p>
+<p>Therefore <img src="https://latex.codecogs.com/png.latex?I(X;Z)=I(X;Y)-I(X;Y%5Cmid%20Z)%5Cle%20I(X;Y)">, because conditional mutual information is never negative.</p>
+</div>
+</div>
+</div>
+<p><strong>Eigendecomposition.</strong> A symmetric matrix <img src="https://latex.codecogs.com/png.latex?M"> can be written with orthonormal eigenvectors <img src="https://latex.codecogs.com/png.latex?V"> and eigenvalues <img src="https://latex.codecogs.com/png.latex?%5Clambda_i"> as <img src="https://latex.codecogs.com/png.latex?M=V%5CLambda%20V%5E%5Ctop"> with <img src="https://latex.codecogs.com/png.latex?V%5E%5Ctop%20V=I">. When <img src="https://latex.codecogs.com/png.latex?M"> is multiplied by itself <img src="https://latex.codecogs.com/png.latex?n"> times, every inner <img src="https://latex.codecogs.com/png.latex?V%5E%5Ctop%20V"> cancels:</p>
+<p><img src="https://latex.codecogs.com/png.latex?M%5En=V%5CLambda%5EnV%5E%5Ctop,%5Cqquad%20%5CLambda%5En=%5Cmathrm%7Bdiag%7D(%5Clambda_1%5En,%5Cdots,%5Clambda_K%5En)"></p>
+</section>
+<section id="one-person-is-one-uniform-step" class="level2">
+<h2 class="anchored" data-anchor-id="one-person-is-one-uniform-step">One person is one uniform step</h2>
+<p>Send one bit through a noisy channel that flips it with probability <img src="https://latex.codecogs.com/png.latex?%5Cepsilon">. This is one person in the whisper chain. As a matrix <img src="https://latex.codecogs.com/png.latex?M_%7Bxy%7D=P(%5Ctext%7Bpass%20on%20%7D%20y%5Cmid%20%5Ctext%7Bheard%20%7D%20x)">:</p>
+<p><img src="https://latex.codecogs.com/png.latex?M=%5Cbegin%7Bpmatrix%7D1-%5Cepsilon&amp;%5Cepsilon%5C%5C%20%5Cepsilon&amp;1-%5Cepsilon%5Cend%7Bpmatrix%7D"></p>
+<p>Now take one step of uniform noise with <img src="https://latex.codecogs.com/png.latex?K=2">. With probability <img src="https://latex.codecogs.com/png.latex?1-%5Cbeta"> the bit is kept. With probability <img src="https://latex.codecogs.com/png.latex?%5Cbeta"> it is redrawn uniformly from <img src="https://latex.codecogs.com/png.latex?%5C%7B0,1%5C%7D">, and a redrawn bit is wrong half of the time:</p>
+<p><img src="https://latex.codecogs.com/png.latex?Q=(1-%5Cbeta)%5Cbegin%7Bpmatrix%7D1&amp;0%5C%5C0&amp;1%5Cend%7Bpmatrix%7D+%5Cbeta%5Cbegin%7Bpmatrix%7D%5Cfrac12&amp;%5Cfrac12%5C%5C%20%5Cfrac12&amp;%5Cfrac12%5Cend%7Bpmatrix%7D%0A=%5Cbegin%7Bpmatrix%7D1-%5Cfrac%7B%5Cbeta%7D%7B2%7D&amp;%5Cfrac%7B%5Cbeta%7D%7B2%7D%5C%5C%20%5Cfrac%7B%5Cbeta%7D%7B2%7D&amp;1-%5Cfrac%7B%5Cbeta%7D%7B2%7D%5Cend%7Bpmatrix%7D"></p>
+<p>The two matrices are the same when <img src="https://latex.codecogs.com/png.latex?%5Cepsilon=%5Cbeta/2">.</p>
+<blockquote class="blockquote">
+<p><strong>A noisy channel with flip probability <img src="https://latex.codecogs.com/png.latex?%5Cepsilon"> is one uniform forward step with <img src="https://latex.codecogs.com/png.latex?%5Cbeta=2%5Cepsilon">.</strong></p>
+</blockquote>
+<p>For a fair input bit <img src="https://latex.codecogs.com/png.latex?X">, the output <img src="https://latex.codecogs.com/png.latex?Y"> is again a fair coin, and given <img src="https://latex.codecogs.com/png.latex?x"> it is a coin with probability <img src="https://latex.codecogs.com/png.latex?%5Cepsilon">. So the information left after one step is</p>
+<p><img src="https://latex.codecogs.com/png.latex?I(X;Y)=H(Y)-H(Y%5Cmid%20X)=1-H_2(%5Cepsilon)"></p>
+<p>For <img src="https://latex.codecogs.com/png.latex?%5Cepsilon=0.11"> this is about <img src="https://latex.codecogs.com/png.latex?0.5"> bits: one person already loses half of the bit.</p>
+</section>
+<section id="the-whole-chain-is-the-forward-process" class="level2">
+<h2 class="anchored" data-anchor-id="the-whole-chain-is-the-forward-process">The whole chain is the forward process</h2>
+<p>In a chain, the same step is applied again and again. Each person only hears the previous one, so the matrices multiply. After <img src="https://latex.codecogs.com/png.latex?n"> people, the transition matrix from the original bit to the bit passed on by the <img src="https://latex.codecogs.com/png.latex?n">-th person is <img src="https://latex.codecogs.com/png.latex?M%5En">.</p>
+<p>The figure sends 10 independent bits at once, which is the same as repeating the one-bit experiment 10 times.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/chain.png" class="img-fluid figure-img" alt="Six people passing a ten-bit message; wrong bits in red and a bar showing the mutual information left, from 1.00 bits down to 0.06 bits"></p>
+<figcaption>A chain of six people with <img src="https://latex.codecogs.com/png.latex?%5Cepsilon=0.11">. Red bits differ from the original. The bar under each person is the mutual information that is left about one original bit.</figcaption>
+</figure>
+</div>
+<p><img src="https://latex.codecogs.com/png.latex?M"> is symmetric, so it has an eigendecomposition, and here it can be written down by hand:</p>
+<p><img src="https://latex.codecogs.com/png.latex?M=V%5CLambda%20V%5E%5Ctop,%5Cqquad%20V=%5Cfrac%7B1%7D%7B%5Csqrt2%7D%5Cbegin%7Bpmatrix%7D1&amp;1%5C%5C1&amp;-1%5Cend%7Bpmatrix%7D,%5Cqquad%0A%5CLambda=%5Cbegin%7Bpmatrix%7D1&amp;0%5C%5C0&amp;%5Clambda%5Cend%7Bpmatrix%7D,%5Cqquad%20%5Clambda=1-2%5Cepsilon=1-%5Cbeta"></p>
+<p>Raising it to the <img src="https://latex.codecogs.com/png.latex?n">-th power only raises the eigenvalues to the <img src="https://latex.codecogs.com/png.latex?n">-th power:</p>
+<p><img src="https://latex.codecogs.com/png.latex?%5Cbegin%7Baligned%7D%0AM%5En&amp;=V%5CLambda%5EnV%5E%5Ctop%5C%5C%0A&amp;=%5Cfrac12%5Cbegin%7Bpmatrix%7D1+%5Clambda%5En&amp;1-%5Clambda%5En%5C%5C1-%5Clambda%5En&amp;1+%5Clambda%5En%5Cend%7Bpmatrix%7D%5C%5C%0A&amp;=%5Calpha_n%5Cbegin%7Bpmatrix%7D1&amp;0%5C%5C0&amp;1%5Cend%7Bpmatrix%7D+(1-%5Calpha_n)%5Cbegin%7Bpmatrix%7D%5Cfrac12&amp;%5Cfrac12%5C%5C%20%5Cfrac12&amp;%5Cfrac12%5Cend%7Bpmatrix%7D,%5Cqquad%20%5Calpha_n:=%5Clambda%5En=(1-%5Cbeta)%5En%0A%5Cend%7Baligned%7D"></p>
+<p>This is the one-step matrix <img src="https://latex.codecogs.com/png.latex?Q"> with <img src="https://latex.codecogs.com/png.latex?1-%5Cbeta"> replaced by <img src="https://latex.codecogs.com/png.latex?%5Calpha_n">: keep the bit with probability <img src="https://latex.codecogs.com/png.latex?%5Calpha_n">, otherwise redraw it.</p>
+<blockquote class="blockquote">
+<p><strong>The whole chain of <img src="https://latex.codecogs.com/png.latex?n"> people is the uniform forward process from <img src="https://latex.codecogs.com/png.latex?x_0"> to <img src="https://latex.codecogs.com/png.latex?x_n"> with noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha_n=(1-2%5Cepsilon)%5En">.</strong></p>
+</blockquote>
+<p>It is the “one jump” formula from the beginning of this post, now derived by eigendecomposition. And since <img src="https://latex.codecogs.com/png.latex?M%5En"> flips the bit with probability <img src="https://latex.codecogs.com/png.latex?%5Cfrac%7B1-%5Calpha_n%7D%7B2%7D">, the one-step result gives the information left after <img src="https://latex.codecogs.com/png.latex?n"> people:</p>
+<p><img src="https://latex.codecogs.com/png.latex?I(X;Y_n)=1-H_2%5CBig(%5Cfrac%7B1-%5Calpha_n%7D%7B2%7D%5CBig)"></p>
+<p>A simulation with 200,000 bits agrees with this formula.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/chain-information.png" class="img-fluid figure-img" alt="Decaying curve of mutual information against the number of people, from 1 bit to almost 0 after ten people, with simulated points on the curve"></p>
+<figcaption>Mutual information left after <img src="https://latex.codecogs.com/png.latex?n"> people: the formula (line) and an estimate from 200,000 simulated bits (dots).</figcaption>
+</figure>
+</div>
+<p>Only the first person halves the information. After that it decays more slowly than by half each time (0.500, 0.287, 0.169, …), but it decays all the same.</p>
+</section>
+<section id="takeaways" class="level2">
+<h2 class="anchored" data-anchor-id="takeaways">Takeaways</h2>
+<ul>
+<li><strong>A noisy channel is a uniform forward step.</strong> Flipping a bit with probability <img src="https://latex.codecogs.com/png.latex?%5Cepsilon"> is the same matrix as keeping it with probability <img src="https://latex.codecogs.com/png.latex?1-%5Cbeta"> and redrawing it otherwise, with <img src="https://latex.codecogs.com/png.latex?%5Cbeta=2%5Cepsilon">.</li>
+<li><strong>A chain of steps is one noise level.</strong> Eigendecomposition turns <img src="https://latex.codecogs.com/png.latex?n"> steps into one matrix of the same form, with noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha_n=(1-2%5Cepsilon)%5En">.</li>
+<li><strong>Mutual information measures what is left.</strong> After <img src="https://latex.codecogs.com/png.latex?n"> people a fair bit keeps <img src="https://latex.codecogs.com/png.latex?1-H_2%5Cbig(%5Cfrac%7B1-%5Calpha_n%7D%7B2%7D%5Cbig)"> bits, which a simulation confirms.</li>
+</ul>
+</section>
+<section id="what-comes-next" class="level2">
+<h2 class="anchored" data-anchor-id="what-comes-next">What comes next</h2>
+<p>So far there is only one kind of noise. What if a hit token is not redrawn but masked? The noise level <img src="https://latex.codecogs.com/png.latex?%5Calpha"> can be kept exactly the same, and yet the information left is different. <a href="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-2/">Part 2</a> shows by how much, and what the difference means for training.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>K.-E. Kim, <em>AI503: Mathematics for AI</em>, lecture notes on information theory and matrix decomposition, KAIST, 2026.</li>
+<li>T. M. Cover, J. A. Thomas, <em>Elements of Information Theory</em>, Wiley, 1991.</li>
+<li>J. Austin, D. D. Johnson, J. Ho, D. Tarlow, R. van den Berg, <em>Structured Denoising Diffusion Models in Discrete State-Spaces</em>, NeurIPS 2021.</li>
+</ul>
+
+
+</section>
+
+ ]]></description>
+  <category>Research</category>
+  <category>Diffusion</category>
+  <category>Information-Theory</category>
+  <guid>https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/</guid>
+  <pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate>
+  <media:content url="https://jiwooshin-kr.github.io/blog/posts/diffusion-forward-information-theory-part-1/chain.png" medium="image" type="image/png" height="63" width="144"/>
+</item>
 <item>
   <title>Discrete Flow Matching Part 3: Kinetic-Optimal Velocities and Metric Paths</title>
   <dc:creator>Jiwoo Shin</dc:creator>
